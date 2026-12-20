@@ -72,6 +72,10 @@ export function EditorView({ content }) {
     const lesson = content.lessons.find((l) => l.id === slug);
     return lesson ? html`<${LessonEditor} key=${slug} lesson=${lesson} />` : html`<p class="muted">Lesson not found.</p>`;
   }
+  if (kind === 'performance') {
+    const table = (content.performance || []).find((d) => d.slug === slug);
+    return table ? html`<${PerfEditor} key=${slug} doc=${table} />` : html`<p class="muted">Table not found.</p>`;
+  }
   const list = { checklist: content.checklists, abnormal: content.abnormals, procedure: content.procedures, limitation: content.limitations }[kind] || [];
   const doc = list.find((d) => d.slug === slug);
   if (!doc) return html`<p class="muted">Not found.</p>`;
@@ -322,4 +326,66 @@ function LessonEditor({ lesson }) {
       </section>
     </div>
     <${SaveBar} busy=${busy} error=${error} dirty=${dirty} onSave=${save} backHref="#/briefing" />`;
+}
+
+// Performance table: one weight, grid of numbers. Empty cell = not legible.
+const PERF_COLS = {
+  to: ['TW V1', 'TW dist', '0 V1', '0 dist', 'H10 V1', 'H10 dist', 'H20 V1', 'H20 dist', 'H30 V1', 'H30 dist', 'VR', 'V2'],
+  landing: ['Tailwind 10', 'Zero wind', 'Head 10', 'Head 20', 'Head 30'],
+};
+const toNum = (s) => { const t = String(s).trim(); if (t === '') return null; const n = Number(t.replace('−', '-')); return Number.isFinite(n) ? n : NaN; };
+
+function PerfEditor({ doc }) {
+  const [draft, setDraft] = useState(() => clone(doc));
+  const [dirty, setDirty] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const landing = doc.section === 'landing';
+  const cols = landing ? PERF_COLS.landing : PERF_COLS.to;
+  const backHref = `#/performance/${landing ? 'landing' : 'takeoff'}`;
+  const update = (fn) => { const next = clone(draft); fn(next); setDraft(next); setDirty(true); };
+  const setMeta = (k) => (e) => update((d) => { d[k] = toNum(e.target.value); });
+
+  const save = async () => {
+    const bad = draft.rows.some((r) => !Number.isFinite(r.t) || r.v.some((x) => Number.isNaN(x)));
+    if (bad) { setError('Only numbers please. Leave a cell empty if the value is not known.'); return; }
+    setBusy(true); setError('');
+    const rows = [...draft.rows].sort((a, b) => a.t - b.t);
+    try { await saveDoc({ ...draft, rows }); reloadContent(); location.hash = backHref; } catch (e) { setError(e.message); } finally { setBusy(false); }
+  };
+
+  return html`
+    <${PageHeader} kicker=${`Edit · ${landing ? 'landing' : doc.section === 'to-on' ? 'take-off, anti-ice on' : 'take-off, anti-ice off'}`} title=${`${draft.weight} lbs`} />
+    <div class="editor">
+      <div class="panel ed-meta">
+        <div class="grid-2">
+          ${landing
+            ? html`
+              <div class="field"><label for="pe-vref">VREF (KIAS)</label><input id="pe-vref" class="input" inputmode="numeric" value=${draft.vref ?? ''} onInput=${setMeta('vref')} /></div>
+              <div class="field"><label for="pe-vapp">VAPP (KIAS)</label><input id="pe-vapp" class="input" inputmode="numeric" value=${draft.vapp ?? ''} onInput=${setMeta('vapp')} /></div>`
+            : html`<div class="field"><label for="pe-venr">VENR (KIAS)</label><input id="pe-venr" class="input" inputmode="numeric" value=${draft.venr ?? ''} onInput=${setMeta('venr')} /></div>`}
+          <div class="field"><label for="pe-src">Source</label><input id="pe-src" class="input" value=${draft.source} onInput=${(e) => update((d) => { d.source = e.target.value; })} /></div>
+          <div class="field grow"><label for="pe-note">Note</label><input id="pe-note" class="input" value=${draft.note || ''} onInput=${(e) => update((d) => { d.note = e.target.value; })} /></div>
+        </div>
+      </div>
+      <div class="panel pad">
+        <p class="fine">Empty cell = not legible in the QRH (shown as “—”). Rows are sorted by temperature when saved.</p>
+        <div class="pt-scroll">
+          <table class="pt pt-edit">
+            <thead><tr><th>°C</th>${cols.map((c) => html`<th>${c}</th>`)}<th></th></tr></thead>
+            <tbody>
+              ${draft.rows.map((r, ri) => html`
+                <tr>
+                  <td><input class="pt-input" inputmode="numeric" aria-label="Temperature" value=${r.t ?? ''} onInput=${(e) => update((d) => { d.rows[ri].t = toNum(e.target.value); })} /></td>
+                  ${cols.map((c, ci) => html`<td><input class="pt-input" inputmode="numeric" aria-label=${`${r.t} °C ${c}`} value=${r.v[ci] ?? ''}
+                    onInput=${(e) => update((d) => { d.rows[ri].v[ci] = toNum(e.target.value); })} /></td>`)}
+                  <td><button type="button" class="icon-btn" aria-label=${`Remove row ${r.t} °C`} onClick=${() => update((d) => { d.rows.splice(ri, 1); })}>×</button></td>
+                </tr>`)}
+            </tbody>
+          </table>
+        </div>
+        <button type="button" class="btn btn-ghost" onClick=${() => update((d) => { d.rows.push({ t: null, v: cols.map(() => null) }); })}>Add row</button>
+      </div>
+      <${SaveBar} busy=${busy} error=${error} dirty=${dirty} onSave=${save} backHref=${backHref} />
+    </div>`;
 }

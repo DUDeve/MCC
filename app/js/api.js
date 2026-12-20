@@ -31,11 +31,17 @@ function check({ data, error }) {
 // ---------------------------------------------------------------------------
 // One shape for all documents in the app:
 // { id, kind, slug, title, subtitle, sort, source, tab, memory, items (checklists) | blocks (others) }
-const FILES = { checklist: 'checklists', abnormal: 'abnormals', procedure: 'procedures', limitation: 'limitations' };
+const FILES = { checklist: 'checklists', abnormal: 'abnormals', procedure: 'procedures', limitation: 'limitations', performance: 'performance' };
+// Performance tables (one per weight): section to-off | to-on | landing, rows [{ t, v: [...], shade }]
+const PERF_META = ['weight', 'venr', 'vref', 'vapp', 'cut', 'note'];
+const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o?.[k] !== undefined).map((k) => [k, o[k]]));
 const DEMO_KEY = 'mcc.demo.edits';
 const demoEdits = () => { try { return JSON.parse(localStorage.getItem(DEMO_KEY) || '{}'); } catch { return {}; } };
 
 function fromJson(kind, r) {
+  if (kind === 'performance') {
+    return { id: `${kind}:${r.slug}`, kind, slug: r.slug, title: r.title, subtitle: '', sort: r.sort, source: r.source || '', section: r.section, ...pick(r, PERF_META), rows: r.rows || [] };
+  }
   const body = kind === 'checklist' ? r.items : r.blocks;
   return {
     id: `${kind}:${r.slug}`, kind, slug: r.slug, title: r.title, subtitle: r.subtitle || '',
@@ -45,6 +51,9 @@ function fromJson(kind, r) {
 }
 
 function fromRow(r) {
+  if (r.kind === 'performance') {
+    return { id: r.id, kind: r.kind, slug: r.slug, title: r.title, subtitle: '', sort: r.sort, source: r.meta?.source || '', section: r.section, ...pick(r.meta, PERF_META), rows: r.body || [] };
+  }
   return {
     id: r.id, kind: r.kind, slug: r.slug, title: r.title, subtitle: r.subtitle || '', sort: r.sort,
     source: r.meta?.source || '', tab: r.meta?.tab ?? r.sort, memory: !!r.meta?.memory,
@@ -59,7 +68,7 @@ export async function listDocs(kind) {
     return rows.sort((a, b) => a.sort - b.sort);
   }
   const db = await getClient();
-  const rows = check(await db.from('documents').select('id, kind, slug, title, subtitle, sort, meta, body').eq('kind', kind).order('sort'));
+  const rows = check(await db.from('documents').select('id, kind, slug, title, subtitle, section, sort, meta, body').eq('kind', kind).order('sort'));
   return rows.map(fromRow);
 }
 
@@ -67,7 +76,7 @@ export const listChecklists = () => listDocs('checklist');
 export const listAbnormals = () => listDocs('abnormal');
 
 export async function saveDoc(doc) {
-  const body = doc.kind === 'checklist' ? doc.items : doc.blocks;
+  const body = doc.kind === 'checklist' ? doc.items : doc.kind === 'performance' ? doc.rows : doc.blocks;
   if (DEMO) {
     const edits = demoEdits();
     edits[`${doc.kind}:${doc.slug}`] = { ...doc };
@@ -77,6 +86,7 @@ export async function saveDoc(doc) {
   const db = await getClient();
   const meta = { source: doc.source || '' };
   if (doc.kind === 'abnormal') { meta.tab = doc.tab; meta.memory = !!doc.memory; }
+  if (doc.kind === 'performance') Object.assign(meta, pick(doc, PERF_META));
   const rows = check(await db.from('documents')
     .update({ title: doc.title, subtitle: doc.subtitle || '', meta, body })
     .eq('id', doc.id)

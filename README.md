@@ -41,7 +41,7 @@ Dann <http://127.0.0.1:5173> öffnen.
 3. **Adressen eintragen:** *Authentication → URL Configuration*
    - Site URL: die GitHub-Pages-Adresse, z. B. `https://<konto>.github.io/<repo>/`
    - Redirect URLs: dieselbe Adresse und `http://127.0.0.1:5173/`
-4. **Datenbank anlegen:** *SQL Editor* → nacheinander `supabase/migrations/001_schema.sql`, das lokal erzeugte `002_seed.sql` (siehe Abschnitt Inhalte), `003_grants.sql`, `004_service_role_grants.sql` und `006_keep_editor.sql` einfügen und ausführen.
+4. **Datenbank anlegen:** *SQL Editor* → nacheinander `supabase/migrations/001_schema.sql`, das lokal erzeugte `002_seed.sql` (siehe Abschnitt Inhalte), `003_grants.sql`, `004_service_role_grants.sql`, `006_keep_editor.sql` und `007_performance.sql` einfügen und ausführen. Danach das lokal erzeugte `005_content_update.sql` (`python3 -I tools/build_update.py`) für den aktuellen Inhalt inkl. Performance-Tabellen.
 5. **Ersten Admin anlegen:** *Authentication → Users → Add user → Create new user* (E-Mail, Passwort, „Auto Confirm User“). Danach im SQL Editor:
    ```sql
    update public.profiles set role = 'admin' where email = 'deine@adresse.at';
@@ -87,8 +87,12 @@ Die Rechte werden in der Datenbank geprüft (Row Level Security), nicht nur in d
 
 Startinhalte liegen lokal in `app/data/*.json`. Diese Dateien und das daraus erzeugte `002_seed.sql` sind **nicht im Repository** (siehe `.gitignore`), weil sie Inhalte aus QRH und Manual enthalten. Sicherungskopie außerhalb des Repositorys aufbewahren.
 
-- `checklists.json`: 8 Normal Checklists aus dem QRH (S. 14–15), Rechtschreibung wie im Original (z. B. „ANNUNICATOR“, „AVIONOICS“, „SWTICH“).
-- `abnormals.json`: 16 Abnormals (Tab-Reihenfolge QRH), bisher nur „Low Oil Pressure Indication“ mit Text.
-- `lessons.json`: 9 Lessons, Szenarien folgen.
+- `checklists.json`: 8 Normal Checklists aus dem QRH (S. 14–15), eindeutige Tippfehler korrigiert.
+- `abnormals.json`: 16 Abnormals (Tab-Reihenfolge QRH).
+- `lessons.json`: 9 Lessons mit Szenario aus den Lesson-PDFs.
+- `procedures.json`, `limitations.json`: Normal Procedures und Limitations aus dem Training Manual.
+- `performance.json`: 26 Performance-Tabellen aus dem QRH (S. 4–7), eine pro Gewicht.
+
+Inhaltsänderungen kommen mit `python3 -I tools/build_update.py` → `005_content_update.sql` in die Datenbank; in der App bearbeitete Einträge werden dabei nicht überschrieben.
 
 Nach Änderungen an den JSON-Dateien `python3 -I tools/build_seed.py` ausführen und `002_seed.sql` erneut im SQL Editor laufen lassen (fügt nur fehlende Einträge hinzu). Sobald die App läuft, werden Inhalte direkt in der App bearbeitet.

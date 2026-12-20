@@ -4,6 +4,7 @@ import { html, useState, useEffect, useRef, cls } from '../lib.js';
 import { app } from '../state.js';
 import { getSheet, saveSheet } from '../api.js';
 import { PageHeader } from './layout.js';
+import { PerfTables } from './perftables.js';
 
 // Layout follows the Take-off Data Sheet in the Training Manual (6.5).
 const TO_ROWS = [
@@ -95,7 +96,7 @@ function Scenario({ sc }) {
     </div>`;
 }
 
-export function PerformanceView({ lessons }) {
+export function PerformanceView({ lessons, tables = [] }) {
   const { route, lesson: lessonId, user } = app.get();
   const lesson = lessons.find((l) => l.id === lessonId) || lessons[0];
   const tab = route.detail === 'landing' ? 'landing' : 'takeoff';
@@ -136,7 +137,7 @@ export function PerformanceView({ lessons }) {
               <div class="ds-grid">
                 ${LANDING.map(([k, label]) => html`<${Field} k=${k} label=${label} span=${2} data=${data} set=${set} />`)}
               </div>
-              <p class="fine pad">The landing performance tables follow in the next build step.</p>`}
+              `}
         <p class="fine pad">Only you can see this sheet. It is not checked by the app.</p>
       </section>
       <aside class="panel perf-ref">
@@ -144,5 +145,6 @@ export function PerformanceView({ lessons }) {
         <${Scenario} sc=${lesson.scenario} />
         <a class="link-small" href="#/briefing">Full briefing →</a>
       </aside>
+      <${PerfTables} mode=${tab} tables=${tables} sheet=${data} />
     </div>`;
 }

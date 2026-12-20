@@ -21,11 +21,11 @@ function useContent(userId, version) {
     if (!userId) { setContent(null); return; }
     let cancelled = false;
     loadProgress(userId);
-    Promise.all([listLessons(), listDocs('checklist'), listDocs('abnormal'), listDocs('procedure'), listDocs('limitation')])
-      .then(([lessons, checklists, abnormals, procedures, limitations]) => {
+    Promise.all([listLessons(), listDocs('checklist'), listDocs('abnormal'), listDocs('procedure'), listDocs('limitation'), listDocs('performance').catch(() => [])])
+      .then(([lessons, checklists, abnormals, procedures, limitations, performance]) => {
         if (cancelled) return;
         if (lessons.length && !lessons.some((l) => l.id === app.get().lesson)) setLesson(lessons[0].id);
-        setContent({ lessons, checklists, abnormals, procedures, limitations });
+        setContent({ lessons, checklists, abnormals, procedures, limitations, performance });
       })
       .catch((e) => !cancelled && setError(e.message));
     return () => { cancelled = true; };
@@ -75,7 +75,7 @@ function App() {
     case 'abnormals': view = html`<${AbnormalsView} abnormals=${content.abnormals} />`; break;
     case 'procedures': view = html`<${TabbedDocsView} docs=${content.procedures} section="procedures" title="Procedures" kind="procedure" />`; break;
     case 'limitations': view = html`<${TabbedDocsView} docs=${content.limitations} section="limitations" title="Limitations" kind="limitation" />`; break;
-    case 'performance': view = html`<${PerformanceView} lessons=${content.lessons} />`; break;
+    case 'performance': view = html`<${PerformanceView} lessons=${content.lessons} tables=${content.performance} />`; break;
     case 'edit': view = html`<${EditorView} content=${content} />`; break;
     case 'admin': view = isAdmin(profile) ? html`<${AdminView} />` : html`<${PlannedView} section="none" />`; break;
     case 'account': view = html`<${AccountView} />`; break;
