@@ -105,6 +105,33 @@ export async function saveLesson(lesson) {
   if (!rows.length) throw new Error('Not saved: you may not have edit rights.');
 }
 
+// ---------------------------------------------------------------------------
+// Take-off data sheets: one per user and lesson, only visible to the user
+// ---------------------------------------------------------------------------
+const sheetKey = (userId, lessonId) => `mcc.sheet.${userId}.${lessonId}`;
+
+export async function getSheet(userId, lessonId) {
+  if (DEMO) {
+    try { return JSON.parse(localStorage.getItem(sheetKey(userId, lessonId)) || 'null'); } catch { return null; }
+  }
+  const db = await getClient();
+  const row = check(await db.from('to_entries').select('data, updated_at').eq('lesson_id', lessonId).maybeSingle());
+  return row ? { ...row.data, _updated: row.updated_at } : null;
+}
+
+export async function saveSheet(userId, lessonId, data) {
+  const { _updated, ...clean } = data;
+  if (DEMO) {
+    localStorage.setItem(sheetKey(userId, lessonId), JSON.stringify(clean));
+    return;
+  }
+  const db = await getClient();
+  check(await db.from('to_entries').upsert(
+    { user_id: userId, lesson_id: lessonId, data: clean, updated_at: new Date().toISOString() },
+    { onConflict: 'user_id,lesson_id' },
+  ));
+}
+
 export async function adminSetName(id, name) {
   if (DEMO) return;
   const db = await getClient();

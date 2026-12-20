@@ -10,7 +10,7 @@ const BLOCK_TYPES = {
   step: 'Step', condition: 'Condition (IF …)', section: 'Section title', heading: 'Heading', text: 'Text',
   info: 'Info box', list: 'Bullet list', note: 'Note', caution: 'Caution', warning: 'Warning', table: 'Table',
   ref: 'Reference to procedure', end: 'Procedure completed', cols: 'Column labels (PF/PM)',
-  row: 'Two-column row', band: 'Full-width row', checklist: 'Embedded checklist',
+  row: 'Two-column row', band: 'Full-width row', cllink: 'Link to normal checklist', checklist: 'Embedded checklist',
 };
 const NEW_BLOCK = {
   step: { type: 'step', n: '', action: '', response: '', who: '' }, condition: { type: 'condition', text: 'IF ', blocks: [] },
@@ -19,7 +19,7 @@ const NEW_BLOCK = {
   caution: { type: 'caution', text: '' }, warning: { type: 'warning', text: '' },
   table: { type: 'table', caption: '', head: null, rows: [] }, ref: { type: 'ref', n: '', text: 'Refer to', target: '', label: '', after: 'Procedure' },
   end: { type: 'end' }, cols: { type: 'cols', l: 'PF', r: 'PM' }, row: { type: 'row', l: '', r: '' },
-  band: { type: 'band', text: '', strong: false }, checklist: { type: 'checklist', title: '', items: [] },
+  band: { type: 'band', text: '', strong: false }, cllink: { type: 'cllink', slug: '', label: '' }, checklist: { type: 'checklist', title: '', items: [] },
 };
 
 const clone = (v) => JSON.parse(JSON.stringify(v));
@@ -75,7 +75,7 @@ export function EditorView({ content }) {
   const list = { checklist: content.checklists, abnormal: content.abnormals, procedure: content.procedures, limitation: content.limitations }[kind] || [];
   const doc = list.find((d) => d.slug === slug);
   if (!doc) return html`<p class="muted">Not found.</p>`;
-  return html`<${DocEditor} key=${kind + slug} doc=${doc} siblings=${list} />`;
+  return html`<${DocEditor} key=${kind + slug} doc=${doc} siblings=${list} checklists=${content.checklists} />`;
 }
 
 const BACK = { checklist: 'checklists', abnormal: 'abnormals', procedure: 'procedures', limitation: 'limitations' };
@@ -98,7 +98,7 @@ function SaveBar({ busy, error, dirty, onSave, backHref }) {
     </div>`;
 }
 
-function DocEditor({ doc, siblings }) {
+function DocEditor({ doc, siblings, checklists }) {
   const [draft, update, dirty] = useDraft(doc);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -124,7 +124,7 @@ function DocEditor({ doc, siblings }) {
       </div>
       ${doc.kind === 'checklist'
         ? html`<${ChecklistItemsEditor} items=${draft.items} update=${update} />`
-        : html`<${BlockListEditor} path=${['blocks']} draft=${draft} update=${update} siblings=${siblings} />`}
+        : html`<${BlockListEditor} path=${['blocks']} draft=${draft} update=${update} siblings=${siblings} checklists=${checklists} />`}
     </div>
     <${SaveBar} busy=${busy} error=${error} dirty=${dirty} onSave=${save} backHref=${backHref} />`;
 }
@@ -169,7 +169,7 @@ function ChecklistItemsEditor({ items, update }) {
     </section>`;
 }
 
-function BlockListEditor({ path, draft, update, siblings }) {
+function BlockListEditor({ path, draft, update, siblings, checklists }) {
   const list = getIn(draft, path) || [];
   const [newType, setNewType] = useState('step');
   const ensure = (d) => { const parent = getIn(d, path.slice(0, -1)); const key = path[path.length - 1]; if (!Array.isArray(parent[key])) parent[key] = []; return parent[key]; };
@@ -183,7 +183,7 @@ function BlockListEditor({ path, draft, update, siblings }) {
               onUp=${() => update((d) => move(getIn(d, path), i, -1))} onDown=${() => update((d) => move(getIn(d, path), i, 1))}
               onRemove=${() => { if (b.type !== 'condition' || confirm('Delete this condition and everything inside it?')) update((d) => getIn(d, path).splice(i, 1)); }} />
           </div>
-          <${BlockFields} b=${b} path=${[...path, i]} draft=${draft} update=${update} siblings=${siblings} />
+          <${BlockFields} b=${b} path=${[...path, i]} draft=${draft} update=${update} siblings=${siblings} checklists=${checklists} />
         </div>`)}
       <div class="ed-add">
         <label class="sr-only" for=${'add-' + path.join('-')}>Block type</label>
@@ -195,7 +195,7 @@ function BlockListEditor({ path, draft, update, siblings }) {
     </div>`;
 }
 
-function BlockFields({ b, path, draft, update, siblings }) {
+function BlockFields({ b, path, draft, update, siblings, checklists = [] }) {
   const set = (key, value) => update((d) => { getIn(d, path)[key] = value; });
   const input = (key, label, opts = {}) => html`
     <div class=${'field' + (opts.grow ? ' grow' : '')} style=${opts.width ? { width: opts.width } : undefined}>
@@ -223,7 +223,7 @@ function BlockFields({ b, path, draft, update, siblings }) {
     case 'condition':
       return html`
         ${input('text', 'Condition', { grow: true })}
-        <div class="ed-nested"><${BlockListEditor} path=${[...path, 'blocks']} draft=${draft} update=${update} siblings=${siblings} /></div>`;
+        <div class="ed-nested"><${BlockListEditor} path=${[...path, 'blocks']} draft=${draft} update=${update} siblings=${siblings} checklists=${checklists} /></div>`;
     case 'section': case 'heading':
       return input('text', 'Text', { grow: true });
     case 'text': case 'info': case 'note': case 'caution': case 'warning':
@@ -259,6 +259,16 @@ function BlockFields({ b, path, draft, update, siblings }) {
       return html`
         ${area('text', 'Text', undefined, undefined, 2)}
         <label class="check"><input type="checkbox" checked=${!!b.strong} onChange=${(e) => set('strong', e.target.checked)} /> Bold</label>`;
+    case 'cllink':
+      return html`
+        <div class="ed-fields">
+          <div class="field grow"><label>Checklist</label>
+            <select class="select" value=${b.slug || ''} onChange=${(e) => { const c = checklists.find((x) => x.slug === e.target.value); update((d) => { const x = getIn(d, path); x.slug = e.target.value; x.label = c ? `${c.title} Checklist` : ''; }); }}>
+              <option value="">— choose —</option>
+              ${checklists.map((c) => html`<option value=${c.slug}>${c.title}</option>`)}
+            </select></div>
+          ${input('label', 'Link text', { grow: true })}
+        </div>`;
     case 'checklist':
       return html`
         ${input('title', 'Title', { grow: true })}

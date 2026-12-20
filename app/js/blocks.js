@@ -79,6 +79,12 @@ function Block({ b, docs, linkBase }) {
       return html`<div class="prow"><${Cell} text=${b.l} /><${Cell} text=${b.r} /></div>`;
     case 'band':
       return html`<div class=${'pband pre' + (b.strong ? ' strong' : '')}>${b.text}</div>`;
+    case 'cllink':
+      return html`
+        <a class="cl-jump" href=${'#/checklists/' + b.slug}>
+          <span class="cl-jump-label">${b.label || 'Checklist'}</span>
+          <span class="cl-jump-go">Open checklist →</span>
+        </a>`;
     case 'checklist':
       return html`
         <div class="mini-cl">

@@ -12,3 +12,7 @@ supabase/migrations/002_seed.sql
 
 # Local tool settings
 .claude/
+
+# Notes that quote training content stay local too
+KORREKTUREN.md
+supabase/migrations/*_content_update.sql

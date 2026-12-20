@@ -313,3 +313,42 @@ html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
   .prow > * + * { border-left: 0; border-top: 1px dashed var(--line); }
   .edit-bar { margin: 0 -16px -16px; padding: 12px 16px; }
 }
+
+/* Link from a procedure to the normal checklist */
+.cl-jump { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 0 16px; margin: 4px 0; border: 1px solid var(--accent); border-radius: 10px; background: #112029; color: var(--text); text-decoration: none; }
+.cl-jump:hover { background: #15293A; color: #fff; }
+.cl-jump-label { font: 600 14px var(--mono); letter-spacing: .06em; text-transform: uppercase; }
+.cl-jump-go { color: var(--accent); font-weight: 600; font-size: 14px; white-space: nowrap; }
+
+/* Performance: take-off data sheet */
+.seg-tabs { display: flex; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 4px; }
+.seg-tab { min-height: 40px; display: inline-flex; align-items: center; padding: 0 20px; border-radius: 7px; color: #9AA9BC; text-decoration: none; font-weight: 500; }
+.seg-tab.on { background: #1F2D3B; color: var(--text); font-weight: 600; }
+.perf { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+.ds { flex: 3 1 520px; min-width: 0; padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; }
+.ds-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.ds-grid { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; }
+.ds-cell { background: var(--sunk); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px 8px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ds-cell:focus-within { border-color: var(--accent); }
+.ds-label { font: 500 10px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.ds-input { width: 100%; background: transparent; border: 0; color: var(--text); font: 600 17px var(--mono); padding: 2px 0; min-height: 30px; outline: none; resize: vertical; }
+.ds-input::placeholder { color: #4E5E72; }
+.ds-check { flex-direction: row; align-items: center; justify-content: space-between; cursor: pointer; }
+.ds-check input { width: 22px; height: 22px; accent-color: var(--accent); }
+.ds-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 8px; }
+.ds-speeds { grid-template-columns: 1fr; }
+.ds-speeds .ds-label { color: var(--accent); font-size: 12px; }
+.ds-speeds .ds-input { font-size: 26px; }
+.ds-rest { grid-template-columns: repeat(8, minmax(0, 1fr)); align-content: start; }
+.perf-ref { flex: 1 1 280px; min-width: 0; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; }
+.ref { display: flex; flex-direction: column; gap: 8px; }
+.ref .kv { grid-template-columns: 110px minmax(0, 1fr); }
+.ref .kv-v { font-size: 14px; }
+.link-small { font-size: 14px; }
+@media (max-width: 820px) {
+  .ds-grid, .ds-rest { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .ds-grid > .ds-cell { grid-column: span 2 !important; }
+  .ds-split { grid-template-columns: 1fr; }
+  .ds-speeds { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ds-speeds > .ds-cell { grid-column: span 1 !important; }
+}

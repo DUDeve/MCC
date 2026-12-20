@@ -4,7 +4,6 @@ import { app, ROLE_LABELS, setMyName, setPassword, signOut } from '../state.js';
 import { PageHeader } from './layout.js';
 
 const PLANNED = {
-  performance: ['Performance', 'Take-off and landing tables (digital, with check view against the QRH scan), lesson scenario and your own take-off data sheet.'],
   charts: ['Charts', 'Charts per lesson, uploaded by instructors.'],
 };
 
