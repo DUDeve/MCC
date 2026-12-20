@@ -33,25 +33,38 @@ function useContent(userId, version) {
   return { content, error };
 }
 
+// Loading screen; offers a reload if it takes unusually long.
+function Boot({ text = 'Loading…' }) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setSlow(true), 8000); return () => clearTimeout(t); }, []);
+  return html`
+    <div class="boot">
+      <div class="boot-inner">
+        <div>${text}</div>
+        ${slow && html`<button class="btn btn-ghost" onClick=${() => location.reload()}>Taking long? Reload</button>`}
+      </div>
+    </div>`;
+}
+
 function App() {
   const state = useStore(app);
   const { ready, user, profile, needPassword, route } = state;
   const { content, error } = useContent(profile?.active ? user?.id : null, state.contentVersion);
 
-  if (!ready) return html`<div class="boot">Loading…</div>`;
+  if (!ready) return html`<${Boot} />`;
   if (!DEMO && !user) return html`<${LoginView} />`;
   if (needPassword) return html`<${SetPasswordView} />`;
   if (!profile) {
     return state.profileError
       ? html`<${ProfileErrorView} message=${state.profileError} />`
-      : html`<div class="boot">Loading profile…</div>`;
+      : html`<${Boot} text="Loading profile…" />`;
   }
   if (!profile.active) return html`<${NoAccessView} />`;
   if (error && DEMO) {
     return html`<div class="boot">This site is not connected yet. Enter the Supabase URL and anon key in app/js/config.js.</div>`;
   }
   if (error) return html`<div class="boot error">Could not load content: ${error}</div>`;
-  if (!content) return html`<div class="boot">Loading content…</div>`;
+  if (!content) return html`<${Boot} text="Loading content…" />`;
 
   if (!route.section) { go('briefing'); return null; }
 
@@ -70,6 +83,16 @@ function App() {
   }
   return html`<${Layout} lessons=${content.lessons}>${view}<//>`;
 }
+
+// iPad/iPhone: when the keyboard closes, iOS can leave the whole page shifted
+// up. The window itself never needs to scroll in this app, so put it back.
+function resetWindowScroll() {
+  if (window.scrollY !== 0 || window.scrollX !== 0) window.scrollTo(0, 0);
+}
+document.addEventListener('focusout', () => setTimeout(resetWindowScroll, 100));
+window.visualViewport?.addEventListener('resize', () => {
+  if (window.visualViewport.height >= window.innerHeight - 1) resetWindowScroll();
+});
 
 initAuth()
   .catch((e) => app.set({ ready: true, authError: e.message }))

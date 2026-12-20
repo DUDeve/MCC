@@ -39,6 +39,7 @@ button, input, select { font: inherit; color: inherit; }
 .label, .field > label { font-family: var(--mono); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
 .boot { min-height: 100vh; display: flex; align-items: center; justify-content: center; color: var(--muted); }
 .boot.error { color: var(--red); padding: 24px; text-align: center; }
+.boot-inner { display: flex; flex-direction: column; align-items: center; gap: 16px; }
 
 /* ---------- Shell ---------- */
 /* App shell: the window never scrolls. The sidebar stays put, and each list or

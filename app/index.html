@@ -30,7 +30,19 @@
   <script type="module" src="js/main.js"></script>
 </head>
 <body>
-  <div id="app"><div class="boot">Loading…</div></div>
+  <div id="app"><div class="boot"><div class="boot-inner"><div>Loading…</div></div></div></div>
+  <script>
+    // If the app has not started after 10 seconds, offer a reload.
+    setTimeout(function () {
+      var boot = document.querySelector('#app > .boot .boot-inner');
+      if (boot && !boot.querySelector('button')) {
+        var b = document.createElement('button');
+        b.className = 'btn btn-ghost'; b.textContent = 'Taking long? Reload';
+        b.onclick = function () { location.reload(); };
+        boot.appendChild(b);
+      }
+    }, 10000);
+  </script>
   <noscript>This app needs JavaScript.</noscript>
 </body>
 </html>
