@@ -134,4 +134,8 @@ if ('serviceWorker' in navigator) {
 
 initAuth()
   .catch((e) => app.set({ ready: true, authError: e.message }))
-  .finally(() => render(html`<${App} />`, document.getElementById('app')));
+  .finally(() => {
+    const root = document.getElementById('app');
+    root.textContent = ''; // remove the static "Loading…" placeholder from index.html
+    render(html`<${App} />`, root);
+  });
