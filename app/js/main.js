@@ -121,11 +121,12 @@ window.visualViewport?.addEventListener('resize', () => {
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').then((reg) => {
     const offer = () => { if (reg.waiting && navigator.serviceWorker.controller) app.set({ updateReady: reg }); };
+    // A new version may already be downloading when the app starts (iOS checks on launch).
+    const watch = (w) => w?.addEventListener('statechange', () => { if (w.state === 'installed') offer(); });
     offer();
-    reg.addEventListener('updatefound', () => {
-      const w = reg.installing;
-      w?.addEventListener('statechange', () => { if (w.state === 'installed') offer(); });
-    });
+    watch(reg.installing);
+    reg.addEventListener('updatefound', () => watch(reg.installing));
+    app.set({ swReg: reg });
     const check = () => { if (navigator.onLine !== false) reg.update().catch(() => {}); };
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
     setInterval(check, 30 * 60 * 1000);
