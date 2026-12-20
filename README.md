@@ -41,7 +41,7 @@ Dann <http://127.0.0.1:5173> öffnen.
 3. **Adressen eintragen:** *Authentication → URL Configuration*
    - Site URL: die GitHub-Pages-Adresse, z. B. `https://<konto>.github.io/<repo>/`
    - Redirect URLs: dieselbe Adresse und `http://127.0.0.1:5173/`
-4. **Datenbank anlegen:** *SQL Editor* → Inhalt von `supabase/migrations/001_schema.sql` einfügen und ausführen, danach das lokal erzeugte `002_seed.sql` (siehe Abschnitt Inhalte).
+4. **Datenbank anlegen:** *SQL Editor* → nacheinander `supabase/migrations/001_schema.sql`, das lokal erzeugte `002_seed.sql` (siehe Abschnitt Inhalte) und `003_grants.sql` einfügen und ausführen.
 5. **Ersten Admin anlegen:** *Authentication → Users → Add user → Create new user* (E-Mail, Passwort, „Auto Confirm User“). Danach im SQL Editor:
    ```sql
    update public.profiles set role = 'admin' where email = 'deine@adresse.at';
