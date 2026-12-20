@@ -46,8 +46,8 @@ button, input, select { font: inherit; color: inherit; }
    detail pane scrolls on its own (see .split and .pane-scroll). */
 html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
 .shell { height: 100vh; height: 100dvh; display: flex; overflow: hidden; }
-.sidebar { width: 248px; flex: 0 0 248px; background: var(--side); border-right: 1px solid var(--line); padding: 24px 16px; padding-top: max(24px, env(safe-area-inset-top)); padding-bottom: max(24px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 22px; height: 100%; overflow-y: auto; overscroll-behavior: contain; }
-.main { flex: 1; min-width: 0; min-height: 0; height: 100%; padding: 32px 40px 32px; padding-top: max(32px, env(safe-area-inset-top)); padding-bottom: max(24px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 22px; overflow-y: auto; overscroll-behavior: contain; }
+.sidebar { width: 248px; flex: 0 0 248px; background: var(--side); border-right: 1px solid var(--line); padding: 24px 16px; padding-top: max(24px, env(safe-area-inset-top)); padding-bottom: calc(24px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 22px; height: 100%; overflow-y: auto; overscroll-behavior: contain; }
+.main { flex: 1; min-width: 0; min-height: 0; height: 100%; padding: 32px 40px 32px; padding-top: max(32px, env(safe-area-inset-top)); padding-bottom: calc(16px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 22px; overflow-y: auto; overscroll-behavior: contain; }
 .main > * { flex-shrink: 0; }
 .main > .split { flex: 1 1 0; min-height: 0; }
 .topbar, .scrim { display: none; }
@@ -280,8 +280,8 @@ html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
 .mini-cl .cl-divider { margin: 0; padding: 8px 12px; border-top: 2px dashed var(--line-2); }
 
 /* Tabs (procedures, limitations) */
-.tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
-.tab { flex: 0 0 auto; min-height: 44px; display: inline-flex; align-items: center; padding: 0 16px; border-radius: 10px; border: 1px solid var(--line-2); color: var(--soft); text-decoration: none; font-weight: 500; }
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.tab { flex: 0 0 auto; min-height: 44px; display: inline-flex; align-items: center; padding: 0 14px; white-space: nowrap; border-radius: 10px; border: 1px solid var(--line-2); color: var(--soft); text-decoration: none; font-weight: 500; }
 .tab:hover { color: var(--text); }
 .tab.active { background: #16222E; border-color: var(--accent); color: #fff; font-weight: 600; }
 .split.single > * { flex: 1 1 auto; }
@@ -310,6 +310,7 @@ html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
 .name-line { display: flex; align-items: center; gap: 6px; }
 .name-line .tool { width: 30px; height: 30px; font-size: 13px; }
 @media (max-width: 820px) {
+  .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px 2px; }
   .prow { grid-template-columns: 1fr; }
   .prow > * + * { border-left: 0; border-top: 1px dashed var(--line); }
   .edit-bar { margin: 0 -16px -16px; padding: 12px 16px; }

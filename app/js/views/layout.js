@@ -31,7 +31,7 @@ export function Layout({ lessons, children }) {
         <button class="icon-btn" aria-label=${open ? 'Close menu' : 'Open menu'} aria-expanded=${open} onClick=${() => setOpen(!open)}>
           ${open ? IconClose() : IconMenu()}
         </button>
-        <span class="topbar-title">MCC · ${lesson}</span>
+        <span class="topbar-title">MCC · ${lessons.find((l) => l.id === lesson)?.title || lesson}</span>
       </header>
 
       <aside class=${cls('sidebar', open && 'open')}>
@@ -46,7 +46,7 @@ export function Layout({ lessons, children }) {
         <div class="field">
           <label for="lesson">Lesson</label>
           <select id="lesson" class="select mono" value=${lesson} onChange=${(e) => setLesson(e.target.value)}>
-            ${lessons.map((l) => html`<option value=${l.id}>${l.id}</option>`)}
+            ${lessons.map((l) => html`<option value=${l.id}>${l.title || l.id}</option>`)}
           </select>
         </div>
 
