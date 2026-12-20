@@ -3,6 +3,14 @@
 // The deploy workflow reads the first version number for version.json.
 export const CHANGES = [
   {
+    version: '0.9.4',
+    date: '2026-12-20',
+    title: 'Update notice',
+    items: [
+      'The update notice says "available" instead of "ready".',
+    ],
+  },
+  {
     version: '0.9.3',
     date: '2026-12-20',
     title: 'Update notice',

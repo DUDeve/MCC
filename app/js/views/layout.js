@@ -99,7 +99,7 @@ export function Layout({ lessons, children }) {
 
       <main class=${cls('main', charts && 'main-charts')} id="main">
         ${DEMO && html`<div class="demo-banner">Demo mode – no login, content from the bundled files. Changes stay on this device.</div>`}
-        ${updateReady && html`<div class="net-banner update" role="status"><span>${updateVersion ? `Version ${updateVersion}` : 'A new version'} of the app is ready.${canEdit(profile) ? html` <a href="#/changes">What's new</a>` : ''}</span><button type="button" class="btn btn-primary btn-sm" onClick=${applyUpdate}>Reload now</button></div>`}
+        ${updateReady && html`<div class="net-banner update" role="status"><span>${updateVersion ? `Version ${updateVersion}` : 'A new version'} of the app is available.${canEdit(profile) ? html` <a href="#/changes">What's new</a>` : ''}</span><button type="button" class="btn btn-primary btn-sm" onClick=${applyUpdate}>Reload now</button></div>`}
         ${children}
       </main>
     </div>`;
