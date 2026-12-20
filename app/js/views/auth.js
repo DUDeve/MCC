@@ -12,6 +12,7 @@ function AuthCard({ title, children }) {
         </div>
         <h1 class="auth-title">${title}</h1>
         ${children}
+        <p class="sim-only">For simulator use only</p>
       </div>
     </main>`;
 }

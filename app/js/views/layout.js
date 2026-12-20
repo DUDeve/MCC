@@ -86,6 +86,7 @@ export function Layout({ lessons, children }) {
                 <option value="read">Read</option><option value="edit">Edit</option><option value="admin">Full access</option>
               </select>
             </div>` : html`<button class="btn btn-ghost btn-sm" onClick=${signOut}>Sign out</button>`}
+          <p class="sim-only">For simulator use only</p>
         </div>
       </aside>
       ${open && html`<div class="scrim" onClick=${() => setOpen(false)}></div>`}
