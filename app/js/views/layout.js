@@ -47,7 +47,7 @@ export function Layout({ lessons, children }) {
         </div>
 
         <div class="lesson-box">
-          <label for="lesson" class="label">Lesson</label>
+          <label for="lesson" class="sr-only">Lesson</label>
           <select id="lesson" class="lesson-select" value=${lesson} onChange=${(e) => setLesson(e.target.value)}>
             ${lessons.map((l) => html`<option value=${l.id}>${l.title || l.id}</option>`)}
           </select>

@@ -473,22 +473,19 @@ html { touch-action: manipulation; }
 .h-sw { left: 0; top: 100%; cursor: nesw-resize; } .h-w { left: 0; top: 50%; cursor: ew-resize; }
 .flip { display: inline-flex; transform: scaleX(-1); }
 
-/* Sidebar: lesson block (lesson + its pages) and general pages */
-.lesson-box { display: flex; flex-direction: column; gap: 8px; padding: 10px; background: #121A23; border: 1px solid var(--line); border-radius: 12px; }
-.lesson-box > .label { padding: 0 4px; }
-.lesson-select { width: 100%; min-height: 46px; padding: 0 40px 0 12px; border: 1px solid var(--line-2); border-radius: 10px; color: var(--text); font: 600 16px var(--sans); cursor: pointer; -webkit-appearance: none; appearance: none;
-  background: var(--panel-2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%233DD6F5' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 14px center; }
-.lesson-select:hover { border-color: #3A4B5F; }
+/* Sidebar: the lesson choice is the heading of its pages; general pages below */
+.lesson-box { display: flex; flex-direction: column; gap: 4px; }
+.lesson-select { width: 100%; min-height: 44px; padding: 0 34px 0 12px; border: 0; border-radius: 8px; color: var(--text); font: 700 19px var(--sans); letter-spacing: .01em; cursor: pointer; -webkit-appearance: none; appearance: none;
+  background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%233DD6F5' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center; }
+.lesson-select:hover { background-color: #131C26; }
 .lesson-select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.nav-sub { margin-left: 8px; padding-left: 8px; border-left: 1px solid var(--line-2); }
+.lesson-select option { font-size: 15px; background: var(--panel); }
+.nav-sub { margin-left: 12px; padding-left: 8px; border-left: 1px solid var(--line-2); }
 .nav-sub a { min-height: 42px; }
 .nav-group > .label { padding: 0 12px; }
 
 /* Abnormals: memory items */
-.ab-link.is-memory { box-shadow: inset 3px 0 0 var(--red); }
-.ab-link.is-memory.active { box-shadow: inset 3px 0 0 var(--red); }
 .badge-m { font-size: 11px; padding: 2px 6px; }
-.proc.is-memory { border-color: #6A2E2E; box-shadow: inset 0 3px 0 var(--red); }
 .mem-tag { display: inline-flex; align-items: center; gap: 6px; color: var(--red); font: 600 12px var(--mono); letter-spacing: .08em; text-transform: uppercase; }
 
 /* Account */
@@ -503,7 +500,14 @@ html { touch-action: manipulation; }
   .shell { position: fixed; top: 0; left: 0; right: 0; bottom: 0; height: auto; }
 }
 
-/* Memory items (thick frame in the QRH): red frame */
-.step.mem { border: 2px solid var(--red); background: #241517; }
-.cond-head.mem { border: 2px solid var(--red); border-radius: 8px; padding: 6px 10px; background: #241517; }
-.step.mem .step-action::before { content: 'M'; display: inline-block; margin-right: 8px; padding: 1px 5px; border-radius: 4px; background: var(--red); color: var(--bg); font: 700 11px var(--mono); vertical-align: 2px; }
+/* Memory items (thick frame in the QRH): red M in front */
+.step.mem .step-action::before, .cond-head.mem::before { content: 'M'; display: inline-block; margin-right: 8px; padding: 1px 5px; border-radius: 4px; background: var(--red); color: var(--bg); font: 700 11px var(--mono); vertical-align: 2px; }
+.cond-head.mem::before { margin-right: 2px; }
+
+/* Performance: why this cell */
+.pt-from { margin: -4px 0 0; }
+.pt-why { display: flex; flex-direction: column; gap: 6px; }
+.pt-steps { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.pt-steps li { padding: 6px 10px; background: var(--sunk); border: 1px solid var(--line); border-radius: 8px; }
+.pt-arrow { color: var(--amber); font-weight: 700; margin: 0 4px; }
+.pt-title .link-btn { min-height: 0; padding: 0; font-size: 14px; }

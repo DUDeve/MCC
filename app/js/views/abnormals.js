@@ -16,11 +16,11 @@ export function AbnormalsView({ abnormals }) {
         <h1 class="h1-plain">Abnormals</h1>
         <label for="abq" class="sr-only">Search procedures</label>
         <input id="abq" type="search" class="input" placeholder="Search procedures" value=${q} onInput=${(e) => setQ(e.target.value)} />
-        <div class="legend"><span class="badge-m">M</span> red mark = contains memory items</div>
+        <div class="legend"><span class="badge-m">M</span> memory items</div>
         <ol class="ab-list">
           ${shown.map((a) => html`
             <li>
-              <a href=${'#/abnormals/' + a.slug} class=${cls('ab-link', selected?.slug === a.slug && 'active', a.memory && 'is-memory')}>
+              <a href=${'#/abnormals/' + a.slug} class=${cls('ab-link', selected?.slug === a.slug && 'active')}>
                 <span class="ab-n mono">${a.tab}</span>
                 <span class="grow">${a.title}</span>
                 ${a.memory && html`<span class="badge-m" title="Memory items">M</span>`}
@@ -38,7 +38,7 @@ export function AbnormalsView({ abnormals }) {
 function Procedure({ p, all }) {
   const { profile } = app.get();
   return html`
-    <article class=${cls('panel proc', p.memory && 'is-memory')} key=${p.slug}>
+    <article class="panel proc" key=${p.slug}>
       <a href="#/abnormals" class="back-link">${IconBack({ size: 18 })} All abnormals</a>
       <div class="row-between">
         <div class="row-end"><span class="kicker">QRH · Tab ${p.tab}</span>${p.memory && html`<span class="mem-tag"><span class="badge-m">M</span> Memory items</span>`}</div>

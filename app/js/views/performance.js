@@ -9,7 +9,7 @@ import { PerfTables } from './perftables.js';
 // Layout follows the Take-off Data Sheet in the Training Manual (6.5).
 const TO_ROWS = [
   [['airport', 'Airport', 2], ['date', 'Date', 2], ['rwy', 'RWY', 2], ['atis', 'ATIS', 2]],
-  [['wind', 'Wind', 2], ['oat', 'OAT', 1], ['qnh', 'QNH', 1], ['rwy_condition', 'RWY condition', 4]],
+  [['wind', 'Wind', 2, undefined, '310/12'], ['oat', 'OAT', 1], ['qnh', 'QNH', 1], ['rwy_condition', 'RWY condition', 4]],
   [['mel', 'MEL / CDL / Special', 8]],
   [['eosid', 'EOSID', 8, 'area']],
   [['venr', 'VENR', 2], ['ai_on', 'A/I ON', 2, 'check'], ['acc_alt', 'ACC ALT', 2], ['msa', 'MSA', 2]],
@@ -17,7 +17,7 @@ const TO_ROWS = [
 const SPEEDS = [['v1', 'V1'], ['vr', 'VR'], ['v2', 'V2']];
 const WEIGHTS = [['zfw', 'ZFW'], ['tof', 'TOF'], ['tow', 'TOW / MATOW'], ['tofl', 'TOFL']];
 const CONFIG = [['flaps', 'Flaps'], ['trim', 'Trim', 'T/O'], ['thrust', 'Thrust', 'T/O']];
-const LANDING = [['ldg_airport', 'Airport'], ['ldg_rwy', 'RWY'], ['ldg_weight', 'Landing weight'], ['vref', 'VREF'], ['vapp', 'VAPP'], ['ldr', 'Landing distance'], ['ldg_flaps', 'Flaps'], ['minimums', 'Minimums']];
+const LANDING = [['ldg_airport', 'Airport'], ['ldg_rwy', 'RWY'], ['ldg_wind', 'Wind', '310/12'], ['ldg_oat', 'OAT'], ['ldg_weight', 'Landing weight'], ['vref', 'VREF'], ['vapp', 'VAPP'], ['ldr', 'Landing distance'], ['ldg_flaps', 'Flaps'], ['minimums', 'Minimums']];
 
 function useSheet(userId, lessonId) {
   const [data, setData] = useState(null);
@@ -122,7 +122,7 @@ export function PerformanceView({ lessons, tables = [] }) {
           : tab === 'takeoff'
             ? html`
               <div class="ds-grid">
-                ${TO_ROWS.map((row) => row.map(([k, label, span, kind]) => html`<${Field} k=${k} label=${label} span=${span} kind=${kind} data=${data} set=${set} />`))}
+                ${TO_ROWS.map((row) => row.map(([k, label, span, kind, ph]) => html`<${Field} k=${k} label=${label} span=${span} kind=${kind} placeholder=${ph} data=${data} set=${set} />`))}
               </div>
               <div class="ds-split">
                 <div class="ds-grid ds-speeds">
@@ -135,7 +135,7 @@ export function PerformanceView({ lessons, tables = [] }) {
               </div>`
             : html`
               <div class="ds-grid">
-                ${LANDING.map(([k, label]) => html`<${Field} k=${k} label=${label} span=${2} data=${data} set=${set} />`)}
+                ${LANDING.map(([k, label, ph]) => html`<${Field} k=${k} label=${label} span=${2} placeholder=${ph} data=${data} set=${set} />`)}
               </div>
               `}
         <p class="fine pad">Only you can see this sheet. It is not checked by the app.</p>
@@ -145,6 +145,6 @@ export function PerformanceView({ lessons, tables = [] }) {
         <${Scenario} sc=${lesson.scenario} />
         <a class="link-small" href="#/briefing">Full briefing →</a>
       </aside>
-      <${PerfTables} mode=${tab} tables=${tables} sheet=${data} />
+      <${PerfTables} mode=${tab} tables=${tables} sheet=${data} set=${set} />
     </div>`;
 }
