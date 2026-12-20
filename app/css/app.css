@@ -513,3 +513,10 @@ html { touch-action: manipulation; }
 .pt-title .link-btn { min-height: 0; padding: 0; font-size: 14px; }
 
 .sim-only { margin: 0; text-align: center; font: 600 11px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--amber); opacity: .8; }
+
+/* Offline and update notices */
+.net-banner { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; border-radius: 10px; background: #2A2112; border: 1px solid #5A4520; color: #FFE2B5; font-size: 13px; }
+.net-banner.update { background: #112029; border-color: #1F4E5A; color: var(--text); }
+.main-charts > .net-banner { padding: 6px 10px; }
+.off-state { font: 600 12px var(--mono); color: var(--muted); white-space: nowrap; }
+.off-state.ok { color: var(--green); }

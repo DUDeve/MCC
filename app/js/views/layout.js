@@ -1,6 +1,6 @@
 import { html, useState, useEffect, cls } from '../lib.js';
 import { DEMO } from '../config.js';
-import { app, setLesson, signOut, isAdmin, ROLE_LABELS, setDemoRole } from '../state.js';
+import { app, setLesson, signOut, isAdmin, ROLE_LABELS, setDemoRole, applyUpdate } from '../state.js';
 import { IconLogo, IconMenu, IconClose, IconSidebar } from '../icons.js';
 
 // Two levels: what belongs to the selected lesson, and what is the same for every lesson.
@@ -19,7 +19,7 @@ const REF_NAV = [
 const initials = (p) => (p?.full_name || p?.email || '?').split(/[\s.@]+/).filter(Boolean).slice(0, 2).map((s) => s[0].toUpperCase()).join('');
 
 export function Layout({ lessons, children }) {
-  const { route, lesson, profile, chartsFull } = app.get();
+  const { route, lesson, profile, chartsFull, online, updateReady } = app.get();
   const [open, setOpen] = useState(false);
   const charts = route.section === 'charts' && route.detail !== 'manage';
   useEffect(() => setOpen(false), [route.section, route.detail]);
@@ -93,6 +93,8 @@ export function Layout({ lessons, children }) {
 
       <main class=${cls('main', charts && 'main-charts')} id="main">
         ${DEMO && html`<div class="demo-banner">Demo mode – no login, content from the bundled files. Changes stay on this device.</div>`}
+        ${!online && html`<div class="net-banner" role="status">Offline · you see the content saved on this device. Your entries are sent when you are back online.</div>`}
+        ${updateReady && html`<div class="net-banner update" role="status"><span>A new version of the app is ready.</span><button type="button" class="btn btn-primary btn-sm" onClick=${applyUpdate}>Reload</button></div>`}
         ${children}
       </main>
     </div>`;

@@ -36,7 +36,7 @@ function useSheet(userId, lessonId) {
 
   const flush = async () => {
     clearTimeout(timer.current);
-    try { await saveSheet(userId, lessonId, latest.current); setStatus('saved'); } catch (e) { setStatus('error:' + e.message); }
+    try { const where = await saveSheet(userId, lessonId, latest.current); setStatus(where === 'local' ? 'local' : 'saved'); } catch (e) { setStatus('error:' + e.message); }
   };
 
   // Save pending changes when the lesson changes or the page is left.
@@ -75,6 +75,7 @@ function Field({ k, label, data, set, kind, placeholder, span = 1 }) {
 function Status({ status }) {
   if (status === 'saving') return html`<span class="muted small">Saving…</span>`;
   if (status === 'saved') return html`<span class="ok small">Saved</span>`;
+  if (status === 'local') return html`<span class="warn small">Saved on this device · sent when online</span>`;
   if (status.startsWith('error:')) return html`<span class="warn small" role="alert">Not saved: ${status.slice(6)}</span>`;
   return html`<span class="muted small">Saved automatically</span>`;
 }

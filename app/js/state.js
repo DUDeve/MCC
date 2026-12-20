@@ -1,7 +1,7 @@
 // App state, sign-in and routing.
 import { createStore } from './lib.js';
 import { DEMO } from './config.js';
-import { getClient, logEvent } from './api.js';
+import { getClient, logEvent, syncPending, clearDeviceData } from './api.js';
 
 export const ROLE_LABELS = { read: 'Read', edit: 'Edit', admin: 'Full access' };
 
@@ -14,6 +14,9 @@ export const app = createStore({
   profileError: '',
   contentVersion: 0,
   lesson: localStorage.getItem('mcc.lesson') || 'MCC1a+b',
+  online: navigator.onLine !== false,
+  offlineSession: false, // signed in from the copy on this device (no network)
+  updateReady: false,
   route: parseRoute(),
 });
 
@@ -44,6 +47,46 @@ export function go(path) {
 }
 
 window.addEventListener('hashchange', () => app.set({ route: parseRoute() }));
+
+// ---------------------------------------------------------------------------
+// Offline: the last signed-in identity is kept on this device, so the app can
+// be used without network. Back online, the real session is checked again.
+// ---------------------------------------------------------------------------
+const IDENTITY = 'mcc.offline.identity';
+const savedIdentity = () => { try { return JSON.parse(localStorage.getItem(IDENTITY) || 'null'); } catch { return null; } };
+const keepIdentity = (user, profile) => {
+  if (user && profile) localStorage.setItem(IDENTITY, JSON.stringify({ user: { id: user.id, email: user.email }, profile }));
+};
+
+window.addEventListener('offline', () => app.set({ online: false }));
+window.addEventListener('online', async () => {
+  app.set({ online: true });
+  if (DEMO) return;
+  await syncPending();
+  if (app.get().offlineSession) await recheckSession();
+  reloadContent();
+});
+
+// "New version" notice: let the waiting service worker take over, then reload.
+let updating = false;
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (updating) location.reload(); });
+}
+export function applyUpdate() {
+  const reg = app.get().updateReady;
+  if (!reg?.waiting) { location.reload(); return; }
+  updating = true;
+  reg.waiting.postMessage('skip-waiting');
+}
+
+async function recheckSession() {
+  const db = await getClient();
+  const { data } = await db.auth.getSession();
+  const user = data.session?.user || null;
+  if (!user) { app.set({ user: null, profile: null, offlineSession: false }); return; }
+  const result = await tryLoadProfile(user);
+  app.set({ user, ...result, offlineSession: false });
+}
 
 // ---------------------------------------------------------------------------
 // Authentication
@@ -80,10 +123,22 @@ export async function initAuth() {
     if (event === 'SIGNED_OUT') app.set({ user: null, profile: null, profileError: '', needPassword: false });
   });
 
-  const { data } = await db.auth.getSession();
-  const user = data.session?.user || null;
+  // Renewing an expired session can take a long time without network: do not wait for it.
+  const wait = navigator.onLine === false ? 1500 : 8000;
+  const { data, timedOut } = await Promise.race([
+    db.auth.getSession(),
+    new Promise((resolve) => setTimeout(() => resolve({ data: { session: null }, timedOut: true }), wait)),
+  ]);
+  let user = data.session?.user || null;
+  let offlineSession = false;
+  // No network and the session could not be renewed: use the copy on this device.
+  if (!user && (navigator.onLine === false || timedOut) && savedIdentity()) {
+    user = savedIdentity().user;
+    offlineSession = true;
+  }
   const authError = linkError ? decodeURIComponent(linkError[1].replace(/\+/g, ' ')) : '';
   const { profile, profileError } = user ? await tryLoadProfile(user) : { profile: null, profileError: '' };
+  if (offlineSession) app.set({ offlineSession });
   if (hash.includes('access_token=') || linkError) history.replaceState(null, '', location.pathname + '#/');
   app.set({ ready: true, user, profile, profileError, authError, needPassword: !!user && (fromInvite || fromRecovery), route: parseRoute() });
   if (user && fromInvite) logEvent('login');
@@ -94,8 +149,11 @@ async function tryLoadProfile(user) {
   try {
     const profile = await loadProfile(user);
     if (!profile) return { profile: null, profileError: 'This account has no profile yet. Please ask an admin to set it up.' };
+    keepIdentity(user, profile);
     return { profile, profileError: '' };
   } catch (e) {
+    const saved = savedIdentity();
+    if (saved?.user.id === user.id) return { profile: saved.profile, profileError: '' }; // offline: last known profile
     return { profile: null, profileError: e.message };
   }
 }
@@ -118,10 +176,13 @@ export async function signIn(email, password) {
 
 export async function signOut() {
   if (DEMO) return;
+  await syncPending();
   if (app.get().profile?.active) await logEvent('logout');
   const db = await getClient();
-  await db.auth.signOut();
-  app.set({ user: null, profile: null, profileError: '' });
+  try { await db.auth.signOut(); } catch { /* offline: the local session is removed anyway */ }
+  localStorage.removeItem(IDENTITY);
+  await clearDeviceData();
+  app.set({ user: null, profile: null, profileError: '', offlineSession: false });
 }
 
 export async function sendPasswordReset(email) {

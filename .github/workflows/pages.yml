@@ -23,6 +23,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      - name: Stamp service worker (build id and file list for offline use)
+        run: |
+          cd app
+          FILES=$(find . -type f ! -name sw.js ! -path './data/*' ! -name '.DS_Store' | sed 's|^\./||' | sort | awk '{printf "%s\x27%s\x27", (NR>1?", ":""), $0}')
+          sed -i "s|'__FILES__'|${FILES}|; s|__BUILD__|${GITHUB_SHA::8}|" sw.js
+          grep -c "mcc-app-" sw.js
       - uses: actions/upload-pages-artifact@v3
         with:
           path: app

@@ -1,7 +1,7 @@
 import { html, render, useStore, useState, useEffect } from './lib.js';
 import { DEMO } from './config.js';
 import { app, initAuth, isAdmin, setLesson, go } from './state.js';
-import { listLessons, listDocs, syncPendingMarks } from './api.js';
+import { listLessons, listDocs, syncPending, listCharts, prefetchCharts } from './api.js';
 import { loadProgress } from './progress.js';
 import { Layout } from './views/layout.js';
 import { LoginView, SetPasswordView, NoAccessView, ProfileErrorView } from './views/auth.js';
@@ -22,7 +22,7 @@ function useContent(userId, version) {
     if (!userId) { setContent(null); return; }
     let cancelled = false;
     loadProgress(userId);
-    syncPendingMarks();
+    syncPending();
     Promise.all([listLessons(), listDocs('checklist'), listDocs('abnormal'), listDocs('procedure'), listDocs('limitation'), listDocs('performance').catch(() => [])])
       .then(([lessons, checklists, abnormals, procedures, limitations, performance]) => {
         if (cancelled) return;
@@ -48,10 +48,21 @@ function Boot({ text = 'Loading…' }) {
     </div>`;
 }
 
+// Keep the charts of the current lesson on the device (for use without network).
+function usePrefetchLessonCharts(active, lessonId, online) {
+  useEffect(() => {
+    if (!active || !online) return;
+    let alive = true;
+    const t = setTimeout(() => listCharts(lessonId).then((c) => alive && prefetchCharts(c)).catch(() => {}), 3000);
+    return () => { alive = false; clearTimeout(t); };
+  }, [active, lessonId, online]);
+}
+
 function App() {
   const state = useStore(app);
   const { ready, user, profile, needPassword, route } = state;
   const { content, error } = useContent(profile?.active ? user?.id : null, state.contentVersion);
+  usePrefetchLessonCharts(!!content, state.lesson, state.online);
 
   if (!ready) return html`<${Boot} />`;
   if (!DEMO && !user) return html`<${LoginView} />`;
@@ -104,7 +115,22 @@ window.visualViewport?.addEventListener('resize', () => {
   if (window.visualViewport.height >= window.innerHeight - 1) resetWindowScroll();
 });
 
-window.addEventListener('online', () => syncPendingMarks());
+// ---------------------------------------------------------------------------
+// Service worker: offline start and "new version" notice
+// ---------------------------------------------------------------------------
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').then((reg) => {
+    const offer = () => { if (reg.waiting && navigator.serviceWorker.controller) app.set({ updateReady: reg }); };
+    offer();
+    reg.addEventListener('updatefound', () => {
+      const w = reg.installing;
+      w?.addEventListener('statechange', () => { if (w.state === 'installed') offer(); });
+    });
+    const check = () => { if (navigator.onLine !== false) reg.update().catch(() => {}); };
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+    setInterval(check, 30 * 60 * 1000);
+  }).catch((e) => console.warn('Service worker not registered', e));
+}
 
 initAuth()
   .catch((e) => app.set({ ready: true, authError: e.message }))

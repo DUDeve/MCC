@@ -26,6 +26,24 @@ function check({ data, error }) {
   return data;
 }
 
+// Changes need the network (instructors, admin, uploads).
+export function requireOnline() {
+  if (!DEMO && navigator.onLine === false) throw new Error('You are offline. This needs a network connection.');
+}
+
+// Read from Supabase and keep a copy on the device; without network use the copy.
+async function cachedQuery(key, fn) {
+  try {
+    const value = await fn();
+    cachePut(`q:${key}`, value);
+    return value;
+  } catch (e) {
+    const value = await cacheGet(`q:${key}`);
+    if (value !== undefined) return value;
+    throw e;
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Content
 // ---------------------------------------------------------------------------
@@ -67,8 +85,10 @@ export async function listDocs(kind) {
     const rows = (await loadJson(FILES[kind])).map((r) => edits[`${kind}:${r.slug}`] || fromJson(kind, r));
     return rows.sort((a, b) => a.sort - b.sort);
   }
-  const db = await getClient();
-  const rows = check(await db.from('documents').select('id, kind, slug, title, subtitle, section, sort, meta, body').eq('kind', kind).order('sort'));
+  const rows = await cachedQuery(`documents:${kind}`, async () => {
+    const db = await getClient();
+    return check(await db.from('documents').select('id, kind, slug, title, subtitle, section, sort, meta, body').eq('kind', kind).order('sort'));
+  });
   return rows.map(fromRow);
 }
 
@@ -83,6 +103,7 @@ export async function saveDoc(doc) {
     localStorage.setItem(DEMO_KEY, JSON.stringify(edits));
     return;
   }
+  requireOnline();
   const db = await getClient();
   const meta = { source: doc.source || '' };
   if (doc.kind === 'abnormal') { meta.tab = doc.tab; meta.memory = !!doc.memory; }
@@ -99,8 +120,10 @@ export async function listLessons() {
     const edits = demoEdits();
     return (await loadJson('lessons')).map((l) => edits[`lesson:${l.id}`] || l);
   }
-  const db = await getClient();
-  return check(await db.from('lessons').select('id, title, sort, scenario').order('sort'));
+  return cachedQuery('lessons', async () => {
+    const db = await getClient();
+    return check(await db.from('lessons').select('id, title, sort, scenario').order('sort'));
+  });
 }
 
 export async function saveLesson(lesson) {
@@ -110,6 +133,7 @@ export async function saveLesson(lesson) {
     localStorage.setItem(DEMO_KEY, JSON.stringify(edits));
     return;
   }
+  requireOnline();
   const db = await getClient();
   const rows = check(await db.from('lessons').update({ title: lesson.title, scenario: lesson.scenario }).eq('id', lesson.id).select('id'));
   if (!rows.length) throw new Error('Not saved: you may not have edit rights.');
@@ -120,21 +144,12 @@ export async function saveLesson(lesson) {
 // ---------------------------------------------------------------------------
 const sheetKey = (userId, lessonId) => `mcc.sheet.${userId}.${lessonId}`;
 
-export async function getSheet(userId, lessonId) {
-  if (DEMO) {
-    try { return JSON.parse(localStorage.getItem(sheetKey(userId, lessonId)) || 'null'); } catch { return null; }
-  }
-  const db = await getClient();
-  const row = check(await db.from('to_entries').select('data, updated_at').eq('lesson_id', lessonId).maybeSingle());
-  return row ? { ...row.data, _updated: row.updated_at } : null;
-}
+const SHEETS_PENDING = 'mcc.sheet.pending';
+const sheetsPending = () => { try { return JSON.parse(localStorage.getItem(SHEETS_PENDING) || '[]'); } catch { return []; } };
+const setSheetsPending = (list) => localStorage.setItem(SHEETS_PENDING, JSON.stringify([...new Set(list)]));
+const localSheet = (userId, lessonId) => { try { return JSON.parse(localStorage.getItem(sheetKey(userId, lessonId)) || 'null'); } catch { return null; } };
 
-export async function saveSheet(userId, lessonId, data) {
-  const { _updated, ...clean } = data;
-  if (DEMO) {
-    localStorage.setItem(sheetKey(userId, lessonId), JSON.stringify(clean));
-    return;
-  }
+async function pushSheet(userId, lessonId, clean) {
   const db = await getClient();
   check(await db.from('to_entries').upsert(
     { user_id: userId, lesson_id: lessonId, data: clean, updated_at: new Date().toISOString() },
@@ -142,8 +157,52 @@ export async function saveSheet(userId, lessonId, data) {
   ));
 }
 
+export async function getSheet(userId, lessonId) {
+  if (DEMO) return localSheet(userId, lessonId);
+  const key = `${userId}|${lessonId}`;
+  if (sheetsPending().includes(key)) return localSheet(userId, lessonId); // newer than the server
+  try {
+    const db = await getClient();
+    const row = check(await db.from('to_entries').select('data, updated_at').eq('lesson_id', lessonId).maybeSingle());
+    const data = row ? { ...row.data, _updated: row.updated_at } : null;
+    localStorage.setItem(sheetKey(userId, lessonId), JSON.stringify(data));
+    return data;
+  } catch (e) {
+    const local = localSheet(userId, lessonId);
+    if (local) return local;
+    throw e;
+  }
+}
+
+// Resolves with 'server' or 'local' (kept on the device, sent later).
+export async function saveSheet(userId, lessonId, data) {
+  const { _updated, ...clean } = data;
+  localStorage.setItem(sheetKey(userId, lessonId), JSON.stringify(clean));
+  if (DEMO) return 'server';
+  const key = `${userId}|${lessonId}`;
+  try {
+    await pushSheet(userId, lessonId, clean);
+    setSheetsPending(sheetsPending().filter((k) => k !== key));
+    return 'server';
+  } catch {
+    setSheetsPending([...sheetsPending(), key]);
+    return 'local';
+  }
+}
+
+async function syncPendingSheets() {
+  for (const key of sheetsPending()) {
+    const [userId, lessonId] = key.split('|');
+    const local = localSheet(userId, lessonId);
+    if (!local) { setSheetsPending(sheetsPending().filter((k) => k !== key)); continue; }
+    const { _updated, ...clean } = local;
+    try { await pushSheet(userId, lessonId, clean); setSheetsPending(sheetsPending().filter((k) => k !== key)); } catch { return; }
+  }
+}
+
 export async function adminSetName(id, name) {
   if (DEMO) return;
+  requireOnline();
   const db = await getClient();
   check(await db.rpc('admin_set_name', { target: id, new_name: name }));
 }
@@ -201,17 +260,20 @@ export async function adminActivity(maxRows = 300) {
 
 export async function adminSetRole(id, role) {
   if (DEMO) { const u = demoUsers.find((x) => x.id === id); if (u) u.role = role; return; }
+  requireOnline();
   const db = await getClient();
   check(await db.rpc('admin_set_role', { target: id, new_role: role }));
 }
 
 export async function adminSetActive(id, active) {
   if (DEMO) { const u = demoUsers.find((x) => x.id === id); if (u) u.active = active; return; }
+  requireOnline();
   const db = await getClient();
   check(await db.rpc('admin_set_active', { target: id, is_active: active }));
 }
 
 export async function adminCreateUser({ action, email, full_name, role, password }) {
+  requireOnline();
   if (DEMO) {
     demoUsers.push({ id: `demo-${Date.now()}`, email, full_name, role, active: true, last_login: null, logins_30d: 0, never_signed_in: true });
     return;
@@ -275,12 +337,23 @@ export async function listCharts(lessonId) {
 }
 
 // Load the files of a lesson into the device cache in the background.
-export async function prefetchCharts(charts) {
-  if (DEMO) return;
+// onProgress({ done, total }) reports how many are saved on this device.
+export async function prefetchCharts(charts, onProgress = () => {}) {
+  if (DEMO) { onProgress({ done: charts.length, total: charts.length }); return; }
   navigator.storage?.persist?.().catch(() => {});
+  let done = 0;
   for (const c of charts) {
-    try { await chartBlob(c); } catch { /* try again next time */ }
+    try { await chartBlob(c); done += 1; } catch { /* try again next time */ }
+    onProgress({ done, total: charts.length });
   }
+}
+
+// Remove everything this app keeps on the device (on sign-out).
+export async function clearDeviceData() {
+  blobCache.clear();
+  await new Promise((resolve) => { const r = indexedDB.deleteDatabase('mcc-cache'); r.onsuccess = r.onerror = r.onblocked = resolve; });
+  Object.keys(localStorage).filter((k) => /^mcc\.(sheet|marks|cache|offline)\./.test(k) || k === PENDING || k === SHEETS_PENDING)
+    .forEach((k) => localStorage.removeItem(k));
 }
 
 export async function chartBlob(chart) {
@@ -322,6 +395,7 @@ async function removeFile(path) {
 }
 
 export async function uploadChart(lessonId, blob, name, sort) {
+  requireOnline();
   const storage_path = await putFile(lessonId, blob);
   const row = { lesson_id: lessonId, name, storage_path, mime: blob.type, size_bytes: blob.size, sort };
   if (DEMO) { saveDemoCharts([...demoCharts(), { ...row, id: crypto.randomUUID(), created_at: new Date().toISOString() }]); return; }
@@ -331,6 +405,7 @@ export async function uploadChart(lessonId, blob, name, sort) {
 }
 
 export async function updateChart(chart, patch) {
+  requireOnline();
   if (DEMO) { saveDemoCharts(demoCharts().map((c) => (c.id === chart.id ? { ...c, ...patch } : c))); return; }
   const db = await getClient();
   const rows = check(await db.from('charts').update(patch).eq('id', chart.id).select('id'));
@@ -344,6 +419,7 @@ export async function replaceChartFile(chart, blob) {
 }
 
 export async function deleteChart(chart) {
+  requireOnline();
   if (DEMO) saveDemoCharts(demoCharts().filter((c) => c.id !== chart.id));
   else {
     const db = await getClient();
@@ -406,8 +482,13 @@ export async function saveMarks(userId, chartId, marks) {
   }
 }
 
-export async function syncPendingMarks() {
-  if (DEMO) return;
+export async function syncPending() {
+  if (DEMO || navigator.onLine === false) return;
+  await syncPendingSheets();
+  await syncPendingMarks();
+}
+
+async function syncPendingMarks() {
   for (const key of pendingList()) {
     const [userId, chartId] = key.split(':');
     const local = localMarks(userId, chartId);

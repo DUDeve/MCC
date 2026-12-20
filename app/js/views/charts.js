@@ -27,7 +27,14 @@ export function ChartsView({ lessons }) {
   const lesson = lessons.find((l) => l.id === lessonId) || lessons[0];
   const { charts, error, reload } = useCharts(lesson.id);
   const editor = canEdit(profile);
-  useEffect(() => { if (charts?.length) prefetchCharts(charts); }, [charts]);
+  const [saved, setSaved] = useState(null); // { done, total } saved on this device
+  useEffect(() => {
+    setSaved(null);
+    if (!charts?.length) return;
+    let alive = true;
+    prefetchCharts(charts, (p) => alive && setSaved(p));
+    return () => { alive = false; };
+  }, [charts]);
 
   if (route.detail === 'manage') {
     if (!editor) return html`<section class="panel empty-panel"><p class="muted">You need edit rights for this page.</p></section>`;
@@ -52,13 +59,14 @@ export function ChartsView({ lessons }) {
           </select>
           <button type="button" class="pick-btn" aria-label="Next chart" disabled=${idx >= charts.length - 1} onClick=${() => goTo(charts[idx + 1])}>${IconNext()}</button>
         </div>`}
+      ${saved && html`<span class=${saved.done === saved.total ? 'off-state ok' : 'off-state'} title=${saved.done === saved.total ? 'All charts of this lesson are saved on this device' : 'Saving the charts of this lesson on this device'}>
+        ${saved.done === saved.total ? '✓ Offline' : `Saving ${saved.done}/${saved.total}`}</span>`}
       ${editor && html`<a class="btn btn-ghost btn-sm" href="#/charts/manage">Manage</a>`}
     </div>`;
 
   return html`
     <div class="charts">
       ${error && html`<p class="msg msg-error" role="alert">${error}</p>`}
-      ${charts.offline && html`<p class="msg msg-warn small" role="status">No network: showing the charts saved on this device.</p>`}
       ${chart
         ? html`<${ChartViewer} key=${chart.id} chart=${chart} userId=${user.id} left=${picker} />`
         : html`
