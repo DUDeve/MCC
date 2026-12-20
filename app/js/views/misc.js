@@ -1,6 +1,7 @@
-import { html, useState, useEffect } from '../lib.js';
+import { html, useState } from '../lib.js';
 import { DEMO } from '../config.js';
-import { app, setMyName, setPassword, signOut, appVersion, applyUpdate } from '../state.js';
+import { app, setMyName, setPassword, signOut, applyUpdate } from '../state.js';
+import { CHANGES, APP_VERSION } from '../changelog.js';
 import { PageHeader } from './layout.js';
 
 const PLANNED = {
@@ -56,12 +57,33 @@ export function AccountView() {
 
 function AppInfo() {
   const { updateReady } = app.get();
-  const [version, setVersion] = useState('…');
-  useEffect(() => { appVersion().then(setVersion); }, []);
   return html`
     <section class="panel form">
       <h2 class="h2">App</h2>
-      <div class="field"><label>Version on this device</label><div class="mono">${version}</div></div>
-      ${updateReady && html`<div class="row-end"><button class="btn btn-primary" onClick=${applyUpdate}>Reload to update</button></div>`}
+      <div class="field"><label>Version on this device</label><div class="mono">${APP_VERSION}</div></div>
+      <div class="row-end">
+        <a class="btn btn-ghost" href="#/changes">Version history</a>
+        ${updateReady && html`<button class="btn btn-primary" onClick=${applyUpdate}>Reload to update</button>`}
+      </div>
     </section>`;
+}
+
+export function ChangesView() {
+  const { updateReady, updateVersion } = app.get();
+  return html`
+    <${PageHeader} kicker=${`App · version ${APP_VERSION}`} title="Version history">
+      ${updateReady && html`<button class="btn btn-primary" onClick=${applyUpdate}>Update to ${updateVersion || 'the new version'}</button>`}
+    <//>
+    <div class="changes">
+      ${CHANGES.map((c, i) => html`
+        <section class=${i === 0 ? 'panel change current' : 'panel change'}>
+          <div class="change-head">
+            <span class="change-ver mono">${c.version}</span>
+            <h2 class="h2">${c.title}</h2>
+            <span class="muted small">${new Date(c.date + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+            ${i === 0 && html`<span class="change-tag">On this device</span>`}
+          </div>
+          <ul class="change-list">${c.items.map((t) => html`<li>${t}</li>`)}</ul>
+        </section>`)}
+    </div>`;
 }

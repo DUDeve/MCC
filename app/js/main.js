@@ -10,7 +10,7 @@ import { ChecklistsView } from './views/checklists.js';
 import { AbnormalsView } from './views/abnormals.js';
 import { BriefingView } from './views/briefing.js';
 import { AdminView } from './views/admin.js';
-import { PlannedView, AccountView } from './views/misc.js';
+import { PlannedView, AccountView, ChangesView } from './views/misc.js';
 import { TabbedDocsView } from './views/tabbed.js';
 import { EditorView } from './views/editor.js';
 import { PerformanceView } from './views/performance.js';
@@ -94,6 +94,7 @@ function App() {
     case 'edit': view = html`<${EditorView} content=${content} />`; break;
     case 'admin': view = isAdmin(profile) ? html`<${AdminView} />` : html`<${PlannedView} section="none" />`; break;
     case 'account': view = html`<${AccountView} />`; break;
+    case 'changes': view = html`<${ChangesView} />`; break;
     default: view = html`<${PlannedView} section=${route.section} />`;
   }
   return html`<${Layout} lessons=${content.lessons}>${view}<//>`;
@@ -134,15 +135,23 @@ if ('serviceWorker' in navigator) {
       if (IS_DEV_BUILD || navigator.onLine === false) return;
       try {
         const res = await fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' });
-        const { build } = await res.json();
+        const { build, version } = await res.json();
+        if (version && build !== BUILD) app.set({ updateVersion: version });
         if (!build || build === BUILD || build === latestSeen) { offer(); return; }
         latestSeen = build;
         await navigator.serviceWorker.register(`sw.js?v=${build}`); // downloads the new version
       } catch { /* no network: try again later */ }
     };
-    check();
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
-    window.addEventListener('online', check);
+    // Check on start, when coming back to the app (iOS home screen apps do not
+    // always report this the same way), when the network returns, and every 15 min.
+    let last = 0;
+    const soon = () => { if (Date.now() - last > 20000) { last = Date.now(); check(); } };
+    soon();
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') soon(); });
+    window.addEventListener('focus', soon);
+    window.addEventListener('pageshow', soon);
+    window.addEventListener('online', soon);
+    document.addEventListener('touchstart', soon, { passive: true });
     setInterval(check, 15 * 60 * 1000);
   }).catch((e) => console.warn('Service worker not registered', e));
 }

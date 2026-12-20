@@ -1,7 +1,6 @@
 // App state, sign-in and routing.
 import { createStore } from './lib.js';
 import { DEMO } from './config.js';
-import { BUILD, IS_DEV_BUILD } from './build.js';
 import { getClient, logEvent, syncPending, clearDeviceData } from './api.js';
 
 export const ROLE_LABELS = { read: 'Read', edit: 'Edit', admin: 'Full access' };
@@ -73,11 +72,6 @@ let updating = false;
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (updating) location.reload(); });
 }
-// Version of the app on this device (name of its offline cache).
-export async function appVersion() {
-  return IS_DEV_BUILD ? 'local copy' : BUILD;
-}
-
 export function applyUpdate() {
   const reg = app.get().updateReady;
   if (!reg?.waiting) { location.reload(); return; }

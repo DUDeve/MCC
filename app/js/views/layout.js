@@ -1,6 +1,6 @@
 import { html, useState, useEffect, cls } from '../lib.js';
 import { DEMO } from '../config.js';
-import { BUILD, IS_DEV_BUILD } from '../build.js';
+import { APP_VERSION } from '../changelog.js';
 import { app, setLesson, signOut, isAdmin, setDemoRole, applyUpdate } from '../state.js';
 import { IconLogo, IconMenu, IconClose, IconSidebar } from '../icons.js';
 
@@ -20,7 +20,7 @@ const REF_NAV = [
 const initials = (p) => (p?.full_name || p?.email || '?').split(/[\s.@]+/).filter(Boolean).slice(0, 2).map((s) => s[0].toUpperCase()).join('');
 
 export function Layout({ lessons, children }) {
-  const { route, lesson, profile, chartsFull, online, updateReady } = app.get();
+  const { route, lesson, profile, chartsFull, online, updateReady, updateVersion } = app.get();
   const [open, setOpen] = useState(false);
   const charts = route.section === 'charts' && route.detail !== 'manage';
   useEffect(() => setOpen(false), [route.section, route.detail]);
@@ -90,14 +90,14 @@ export function Layout({ lessons, children }) {
               </select>
             </div>` : html`<button class="btn btn-ghost btn-sm" onClick=${signOut}>Sign out</button>`}
           <p class="sim-only">For simulator use only</p>
-          <p class="app-ver">Version ${IS_DEV_BUILD ? 'local' : BUILD}</p>
+          <a class="app-ver" href="#/changes">Version ${APP_VERSION} · What's new</a>
         </div>
       </aside>
       ${open && html`<div class="scrim" onClick=${() => setOpen(false)}></div>`}
 
       <main class=${cls('main', charts && 'main-charts')} id="main">
         ${DEMO && html`<div class="demo-banner">Demo mode – no login, content from the bundled files. Changes stay on this device.</div>`}
-        ${updateReady && html`<div class="net-banner update" role="status"><span>A new version of the app is ready.</span><button type="button" class="btn btn-primary btn-sm" onClick=${applyUpdate}>Reload</button></div>`}
+        ${updateReady && html`<div class="net-banner update" role="status"><span>${updateVersion ? `Version ${updateVersion}` : 'A new version'} of the app is ready. <a href="#/changes">What's new</a></span><button type="button" class="btn btn-primary btn-sm" onClick=${applyUpdate}>Reload</button></div>`}
         ${children}
       </main>
     </div>`;

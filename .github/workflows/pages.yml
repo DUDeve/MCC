@@ -28,7 +28,8 @@ jobs:
           cd app
           BUILD=${GITHUB_SHA::8}
           sed -i "s|__BUILD__|${BUILD}|" js/build.js
-          printf '{"build":"%s"}\n' "$BUILD" > version.json
+          VERSION=$(grep -o "version: '[0-9.]*'" js/changelog.js | head -1 | cut -d"'" -f2)
+          printf '{"build":"%s","version":"%s"}\n' "$BUILD" "$VERSION" > version.json
           FILES=$(find . -type f ! -name sw.js ! -name version.json ! -path './data/*' ! -name '.DS_Store' | sed 's|^\./||' | sort | awk '{printf "%s\x27%s\x27", (NR>1?", ":""), $0}')
           sed -i "s|'__FILES__'|${FILES}|; s|__BUILD__|${BUILD}|" sw.js
           grep -c "$BUILD" sw.js js/build.js version.json

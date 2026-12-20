@@ -96,3 +96,7 @@ Startinhalte liegen lokal in `app/data/*.json`. Diese Dateien und das daraus erz
 Inhaltsänderungen kommen mit `python3 -I tools/build_update.py` → `005_content_update.sql` in die Datenbank; in der App bearbeitete Einträge werden dabei nicht überschrieben.
 
 Nach Änderungen an den JSON-Dateien `python3 -I tools/build_seed.py` ausführen und `002_seed.sql` erneut im SQL Editor laufen lassen (fügt nur fehlende Einträge hinzu). Sobald die App läuft, werden Inhalte direkt in der App bearbeitet.
+
+## Versionen
+
+Jede veröffentlichte Änderung bekommt einen Eintrag in `app/js/changelog.js` (neueste zuerst, Versionsnummer wie `0.9.1`). Die App zeigt die Historie unter „What's new“; der Deploy-Workflow schreibt die Nummer in `version.json`, damit der Update-Hinweis sie anzeigt.

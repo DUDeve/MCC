@@ -1,0 +1,120 @@
+// Version history shown in the app ("What's new"). Newest first.
+// For every published change: add an entry here (or extend the newest one).
+// The deploy workflow reads the first version number for version.json.
+export const CHANGES = [
+  {
+    version: '0.9.0',
+    date: '2026-12-20',
+    title: 'Version history',
+    items: [
+      'Version number and version history in the menu.',
+      'The update notice shows the new version number.',
+      'New versions are found more reliably when you come back to the app.',
+    ],
+  },
+  {
+    version: '0.8.1',
+    date: '2026-12-20',
+    title: 'Offline notice and updates',
+    items: [
+      'The offline notice sits in the menu (phone: top bar) and no longer moves the page.',
+      'More space below the iPad status bar.',
+      'Fixed: the update notice did not appear when a new version was found at start.',
+      'Account page without role; role removed from the menu.',
+    ],
+  },
+  {
+    version: '0.8.0',
+    date: '2026-12-20',
+    title: 'Offline mode',
+    items: [
+      'The app starts and works without network after one visit online.',
+      'Content, charts and your profile are kept on the device.',
+      'Data sheets and chart markings made offline are sent when you are back online.',
+      'Notice when a new version is ready.',
+    ],
+  },
+  {
+    version: '0.7.1',
+    date: '2026-12-20',
+    title: 'Memory items and performance',
+    items: [
+      'Memory items (thick frame in the QRH) are marked with a red M per step.',
+      'Performance tables use the values of your data sheet.',
+      'Head-, tail- and crosswind are worked out from wind and runway.',
+      'The table explains which weight, row and column it uses.',
+    ],
+  },
+  {
+    version: '0.7.0',
+    date: '2026-12-20',
+    title: 'New menu',
+    items: [
+      'Menu in two levels: the lesson with Briefing, Performance and Charts, then the general pages.',
+      'Charts are kept on the device after the first view.',
+      '"Reset all" in the normal checklists.',
+      'No zooming of the whole app by double tap.',
+    ],
+  },
+  {
+    version: '0.6.0',
+    date: '2026-12-20',
+    title: 'Charts',
+    items: [
+      'Charts per lesson: move, zoom and rotate.',
+      'Personal markings: pen, highlighter, line, text, eraser, undo and redo.',
+      'With Apple Pencil the pencil draws and fingers only move the chart.',
+      'Instructors upload PNG, JPEG or PDF and can crop and rotate.',
+    ],
+  },
+  {
+    version: '0.5.0',
+    date: '2026-12-20',
+    title: 'Performance tables',
+    items: [
+      'All take-off (anti-ice off and on) and landing tables from the QRH.',
+      'Conservative reading without interpolation.',
+      'Instructors can correct table values.',
+    ],
+  },
+  {
+    version: '0.4.0',
+    date: '2026-12-20',
+    title: 'Procedures and limitations in tabs',
+    items: [
+      'Procedures split into 14 tabs, limitations into 4 tabs.',
+      'Lesson titles in the lesson choice.',
+    ],
+  },
+  {
+    version: '0.3.0',
+    date: '2026-12-20',
+    title: 'Take-off data sheet',
+    items: [
+      'Your own take-off and landing data sheet per lesson, saved automatically.',
+      'Procedures link to the normal checklists.',
+    ],
+  },
+  {
+    version: '0.2.0',
+    date: '2026-12-20',
+    title: 'Content',
+    items: [
+      'Lesson briefing, abnormals, procedures and limitations.',
+      'Editor for instructors.',
+      'Add to the home screen for full screen use.',
+    ],
+  },
+  {
+    version: '0.1.0',
+    date: '2026-12-20',
+    title: 'First version',
+    items: [
+      'Sign-in with roles Read, Edit and Full access.',
+      'Normal checklists to tick line by line.',
+      'User management and sign-in history.',
+    ],
+  },
+];
+
+export const APP_VERSION = CHANGES[0].version;
