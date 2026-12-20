@@ -1,6 +1,6 @@
 import { html, useStore, cls } from '../lib.js';
 import { app, go, canEdit } from '../state.js';
-import { progress, itemKey, isChecked, setChecked, resetChecklist, checklistStatus } from '../progress.js';
+import { progress, itemKey, isChecked, setChecked, resetChecklist, resetAll, checklistStatus } from '../progress.js';
 import { PageHeader } from './layout.js';
 import { IconCheck, IconBack } from '../icons.js';
 
@@ -12,7 +12,7 @@ function StatusMark({ st }) {
 
 export function ChecklistsView({ checklists }) {
   useStore(progress);
-  const { route, lesson } = app.get();
+  const { route } = app.get();
 
   const statuses = Object.fromEntries(checklists.map((c) => [c.slug, checklistStatus(c)]));
   const firstIncomplete = checklists.find((c) => statuses[c.slug].status !== 'done') || checklists[0];
@@ -20,10 +20,13 @@ export function ChecklistsView({ checklists }) {
   const doneCount = checklists.filter((c) => statuses[c.slug].status === 'done').length;
 
   return html`
-    <${PageHeader} kicker=${`${lesson} · Normal checklists`} title="Normal Checklists">
+    <${PageHeader} kicker="QRH · Normal checklists" title="Normal Checklists">
+      <div class="row-end cl-head-actions">
+      <button type="button" class="btn btn-warn btn-sm" onClick=${() => { if (confirm('Reset all checklists? Every ticked item is cleared.')) resetAll(); }}>Reset all</button>
       <div class="progress-total" aria-label=${`${doneCount} of ${checklists.length} checklists complete`}>
         <span class="mono big">${doneCount}<span class="muted">/${checklists.length}</span></span>
         <span class="bar"><span style=${{ width: `${(doneCount / Math.max(1, checklists.length)) * 100}%` }}></span></span>
+      </div>
       </div>
     <//>
     <div class=${cls('split', route.detail ? 'has-detail' : 'no-detail')}>

@@ -32,13 +32,16 @@ export function AccountView() {
   };
 
   return html`
-    <${PageHeader} kicker=${ROLE_LABELS[profile.role]} title="Account" />
+    <${PageHeader} kicker=${`${profile.full_name || profile.email} · ${ROLE_LABELS[profile.role] || ''}`} title="Account" />
     ${msg && html`<p class="msg msg-ok" role="status">${msg}</p>`}
     ${error && html`<p class="msg msg-error" role="alert">${error}</p>`}
     <div class="account-grid">
       <form class="panel form" onSubmit=${saveName}>
         <h2 class="h2">Profile</h2>
-        <div class="field"><label>Email</label><div class="mono">${profile.email}</div></div>
+        <div class="grid-2">
+          <div class="field"><label>Email</label><div class="mono">${profile.email}</div></div>
+          <div class="field"><label>Role</label><div><span class=${'role-tag role-' + profile.role}>${ROLE_LABELS[profile.role] || profile.role}</span></div></div>
+        </div>
         <div class="field"><label for="acc-name">Name</label><input id="acc-name" class="input" value=${name} onInput=${(e) => setName(e.target.value)} /></div>
         <div class="row-end"><button class="btn btn-primary">Save name</button></div>
       </form>

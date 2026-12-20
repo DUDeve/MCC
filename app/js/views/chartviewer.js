@@ -1,7 +1,7 @@
 // Chart viewer: the chart is drawn on a canvas that fills the view, so the
 // page itself never scrolls. All gestures move or zoom the chart:
 // - one finger / mouse drag: move (in the Move tool), two fingers: move and zoom
-// - double tap / double click: zoom in; mouse wheel or trackpad pinch: zoom
+// - mouse wheel or trackpad pinch: zoom (no double tap zoom, by request)
 // - Apple Pencil always draws with the selected drawing tool; once a Pencil
 //   has been used, fingers only move and zoom (no accidental strokes).
 // Markings are stored in image pixels per user and chart (only the user sees them).
@@ -162,7 +162,7 @@ export function ChartViewer({ chart, userId, left }) {
     st.dirty = false;
     const marks = st.marks;
     saveMarks(userId, chart.id, marks)
-      .then(() => setUi((u) => ({ ...u, status: 'saved' })))
+      .then((where) => setUi((u) => ({ ...u, status: where === 'local' ? 'local' : 'saved' })))
       .catch((e) => setUi((u) => ({ ...u, status: 'error:' + e.message })));
   }
   function changed() {
@@ -320,15 +320,6 @@ export function ChartViewer({ chart, userId, left }) {
         return;
       }
       st.ptrs.delete(e.pointerId);
-      // double tap zooms in
-      const tap = !cancelled && Math.hypot(p.x - ptr.sx, p.y - ptr.sy) < 10 && Date.now() - ptr.t < 300 && st.ptrs.size === 0;
-      if (tap) {
-        const now = Date.now();
-        if (st.lastTap && now - st.lastTap.t < 320 && Math.hypot(p.x - st.lastTap.x, p.y - st.lastTap.y) < 30) {
-          zoomAt(p, 2);
-          st.lastTap = null;
-        } else st.lastTap = { t: now, x: p.x, y: p.y };
-      }
       resetGesture();
     };
     const upN = (e) => up(e);
@@ -409,7 +400,7 @@ export function ChartViewer({ chart, userId, left }) {
     return () => { alive = false; flushSave(); if (url) URL.revokeObjectURL(url); };
   }, [chart.id, chart.storage_path]);
 
-  const status = ui.status === 'saving' ? 'Saving…' : ui.status === 'saved' ? 'Saved' : ui.status.startsWith('error:') ? 'Not saved' : '';
+  const status = ui.status === 'saving' ? 'Saving…' : ui.status === 'saved' ? 'Saved' : ui.status === 'local' ? 'Saved on this device (offline)' : ui.status.startsWith('error:') ? 'Not saved' : '';
   const colorName = COLORS.find(([c]) => c === color)?.[1] || '';
 
   return html`

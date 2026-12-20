@@ -63,6 +63,5 @@ export function BriefingView({ lessons }) {
               ${(sc.briefing_items || []).map((it) => html`<li>${it}</li>`)}
             </ul>
           </section>
-        </div>
-        <p class="fine">Charts for this lesson: see Charts. Source: ${sc.source || 'lesson mission data'}.</p>`}`;
+        </div>`}`;
 }

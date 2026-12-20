@@ -1,7 +1,7 @@
 import { html, render, useStore, useState, useEffect } from './lib.js';
 import { DEMO } from './config.js';
 import { app, initAuth, isAdmin, setLesson, go } from './state.js';
-import { listLessons, listDocs } from './api.js';
+import { listLessons, listDocs, syncPendingMarks } from './api.js';
 import { loadProgress } from './progress.js';
 import { Layout } from './views/layout.js';
 import { LoginView, SetPasswordView, NoAccessView, ProfileErrorView } from './views/auth.js';
@@ -22,6 +22,7 @@ function useContent(userId, version) {
     if (!userId) { setContent(null); return; }
     let cancelled = false;
     loadProgress(userId);
+    syncPendingMarks();
     Promise.all([listLessons(), listDocs('checklist'), listDocs('abnormal'), listDocs('procedure'), listDocs('limitation'), listDocs('performance').catch(() => [])])
       .then(([lessons, checklists, abnormals, procedures, limitations, performance]) => {
         if (cancelled) return;
@@ -92,9 +93,18 @@ function resetWindowScroll() {
   if (window.scrollY !== 0 || window.scrollX !== 0) window.scrollTo(0, 0);
 }
 document.addEventListener('focusout', () => setTimeout(resetWindowScroll, 100));
+// A double tap can also shift the page on iOS: put it back unless a field is
+// being edited (then iOS may need to scroll the field into view).
+window.addEventListener('scroll', () => {
+  const a = document.activeElement;
+  if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
+  resetWindowScroll();
+}, { passive: true });
 window.visualViewport?.addEventListener('resize', () => {
   if (window.visualViewport.height >= window.innerHeight - 1) resetWindowScroll();
 });
+
+window.addEventListener('online', () => syncPendingMarks());
 
 initAuth()
   .catch((e) => app.set({ ready: true, authError: e.message }))

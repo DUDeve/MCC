@@ -235,9 +235,9 @@ const DEMO_CHARTS = 'mcc.demo.charts';
 const demoCharts = () => { try { return JSON.parse(localStorage.getItem(DEMO_CHARTS) || '[]'); } catch { return []; } };
 const saveDemoCharts = (list) => localStorage.setItem(DEMO_CHARTS, JSON.stringify(list));
 
-function idbStore(mode, fn) {
+function idbIn(dbName, mode, fn) {
   return new Promise((resolve, reject) => {
-    const open = indexedDB.open('mcc-demo', 1);
+    const open = indexedDB.open(dbName, 1);
     open.onupgradeneeded = () => open.result.createObjectStore('files');
     open.onerror = () => reject(open.error);
     open.onsuccess = () => {
@@ -248,6 +248,12 @@ function idbStore(mode, fn) {
     };
   });
 }
+const idbStore = (mode, fn) => idbIn('mcc-demo', mode, fn);
+// Device cache for chart files, so charts open again without network.
+const cacheGet = (key) => idbIn('mcc-cache', 'readonly', (s) => s.get(key)).catch(() => undefined);
+const cachePut = (key, blob) => idbIn('mcc-cache', 'readwrite', (s) => s.put(blob, key)).catch(() => undefined);
+const cacheDel = (key) => idbIn('mcc-cache', 'readwrite', (s) => s.delete(key)).catch(() => undefined);
+const listKey = (lessonId) => `mcc.cache.charts.${lessonId}`;
 
 const safePart = (s) => String(s).replace(/\+/g, 'plus').replace(/[^A-Za-z0-9_-]/g, '_');
 const extOf = (type) => (type === 'image/jpeg' ? 'jpg' : 'png');
@@ -255,9 +261,26 @@ const blobCache = new Map();
 
 export async function listCharts(lessonId) {
   if (DEMO) return demoCharts().filter((c) => c.lesson_id === lessonId).sort((a, b) => a.sort - b.sort);
-  const db = await getClient();
-  return check(await db.from('charts').select('id, lesson_id, name, storage_path, mime, size_bytes, sort, created_at')
-    .eq('lesson_id', lessonId).order('sort').order('created_at'));
+  try {
+    const db = await getClient();
+    const rows = check(await db.from('charts').select('id, lesson_id, name, storage_path, mime, size_bytes, sort, created_at')
+      .eq('lesson_id', lessonId).order('sort').order('created_at'));
+    try { localStorage.setItem(listKey(lessonId), JSON.stringify(rows)); } catch { /* storage full */ }
+    return rows;
+  } catch (e) {
+    const cached = localStorage.getItem(listKey(lessonId));
+    if (cached) return Object.assign(JSON.parse(cached), { offline: true });
+    throw e;
+  }
+}
+
+// Load the files of a lesson into the device cache in the background.
+export async function prefetchCharts(charts) {
+  if (DEMO) return;
+  navigator.storage?.persist?.().catch(() => {});
+  for (const c of charts) {
+    try { await chartBlob(c); } catch { /* try again next time */ }
+  }
 }
 
 export async function chartBlob(chart) {
@@ -265,10 +288,14 @@ export async function chartBlob(chart) {
   let blob;
   if (DEMO) blob = await idbStore('readonly', (s) => s.get(chart.storage_path));
   else {
-    const db = await getClient();
-    const { data, error } = await db.storage.from('charts').download(chart.storage_path);
-    if (error) throw new Error(error.message);
-    blob = data;
+    blob = await cacheGet(chart.storage_path);
+    if (!blob) {
+      const db = await getClient();
+      const { data, error } = await db.storage.from('charts').download(chart.storage_path);
+      if (error) throw new Error(navigator.onLine === false ? 'No network, and this chart is not saved on this device yet.' : error.message);
+      blob = data;
+      await cachePut(chart.storage_path, blob);
+    }
   }
   if (!blob) throw new Error('Chart file not found.');
   blobCache.set(chart.storage_path, blob);
@@ -288,6 +315,7 @@ async function putFile(lessonId, blob) {
 
 async function removeFile(path) {
   blobCache.delete(path);
+  cacheDel(path);
   if (DEMO) return idbStore('readwrite', (s) => s.delete(path));
   const db = await getClient();
   await db.storage.from('charts').remove([path]);
@@ -325,21 +353,65 @@ export async function deleteChart(chart) {
   await removeFile(chart.storage_path);
 }
 
-// Personal markings: only visible to the user who made them.
+// Personal markings: only visible to the user who made them. A copy stays on
+// the device; changes made without network are sent later.
 const marksKey = (userId, chartId) => `mcc.marks.${userId}.${chartId}`;
+const PENDING = 'mcc.marks.pending';
+const pendingList = () => { try { return JSON.parse(localStorage.getItem(PENDING) || '[]'); } catch { return []; } };
+const setPending = (list) => localStorage.setItem(PENDING, JSON.stringify([...new Set(list)]));
+const localMarks = (userId, chartId) => { try { return JSON.parse(localStorage.getItem(marksKey(userId, chartId)) || 'null'); } catch { return null; } };
+const keepLocal = (userId, chartId, marks) => { try { localStorage.setItem(marksKey(userId, chartId), JSON.stringify(marks)); } catch { /* storage full */ } };
 
-export async function getMarks(userId, chartId) {
-  if (DEMO) { try { return JSON.parse(localStorage.getItem(marksKey(userId, chartId)) || '[]'); } catch { return []; } }
-  const db = await getClient();
-  const row = check(await db.from('chart_marks').select('marks').eq('chart_id', chartId).maybeSingle());
-  return row?.marks || [];
-}
-
-export async function saveMarks(userId, chartId, marks) {
-  if (DEMO) { localStorage.setItem(marksKey(userId, chartId), JSON.stringify(marks)); return; }
+async function pushMarks(userId, chartId, marks) {
   const db = await getClient();
   check(await db.from('chart_marks').upsert(
     { user_id: userId, chart_id: chartId, marks, updated_at: new Date().toISOString() },
     { onConflict: 'user_id,chart_id' },
   ));
+}
+
+export async function getMarks(userId, chartId) {
+  if (DEMO) return localMarks(userId, chartId) || [];
+  const key = `${userId}:${chartId}`;
+  if (pendingList().includes(key)) {
+    const local = localMarks(userId, chartId) || [];
+    try { await pushMarks(userId, chartId, local); setPending(pendingList().filter((k) => k !== key)); } catch { /* still offline */ }
+    return local;
+  }
+  try {
+    const db = await getClient();
+    const row = check(await db.from('chart_marks').select('marks').eq('chart_id', chartId).maybeSingle());
+    const marks = row?.marks || [];
+    keepLocal(userId, chartId, marks);
+    return marks;
+  } catch (e) {
+    const local = localMarks(userId, chartId);
+    if (local) return local;
+    throw e;
+  }
+}
+
+// Resolves with 'server' or 'local' (kept on the device, sent later).
+export async function saveMarks(userId, chartId, marks) {
+  keepLocal(userId, chartId, marks);
+  if (DEMO) return 'server';
+  const key = `${userId}:${chartId}`;
+  try {
+    await pushMarks(userId, chartId, marks);
+    setPending(pendingList().filter((k) => k !== key));
+    return 'server';
+  } catch {
+    setPending([...pendingList(), key]);
+    return 'local';
+  }
+}
+
+export async function syncPendingMarks() {
+  if (DEMO) return;
+  for (const key of pendingList()) {
+    const [userId, chartId] = key.split(':');
+    const local = localMarks(userId, chartId);
+    if (!local) continue;
+    try { await pushMarks(userId, chartId, local); setPending(pendingList().filter((k) => k !== key)); } catch { return; }
+  }
 }

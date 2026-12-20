@@ -1,17 +1,19 @@
 import { html, useState, useEffect, cls } from '../lib.js';
 import { DEMO } from '../config.js';
 import { app, setLesson, signOut, isAdmin, ROLE_LABELS, setDemoRole } from '../state.js';
-import { resetAll } from '../progress.js';
 import { IconLogo, IconMenu, IconClose, IconSidebar } from '../icons.js';
 
-const NAV = [
+// Two levels: what belongs to the selected lesson, and what is the same for every lesson.
+const LESSON_NAV = [
   ['briefing', 'Briefing'],
+  ['performance', 'Performance'],
+  ['charts', 'Charts'],
+];
+const REF_NAV = [
   ['checklists', 'Normal Checklists'],
   ['abnormals', 'Abnormals'],
-  ['performance', 'Performance'],
-  ['limitations', 'Limitations'],
   ['procedures', 'Procedures'],
-  ['charts', 'Charts'],
+  ['limitations', 'Limitations'],
 ];
 
 const initials = (p) => (p?.full_name || p?.email || '?').split(/[\s.@]+/).filter(Boolean).slice(0, 2).map((s) => s[0].toUpperCase()).join('');
@@ -22,9 +24,8 @@ export function Layout({ lessons, children }) {
   const charts = route.section === 'charts' && route.detail !== 'manage';
   useEffect(() => setOpen(false), [route.section, route.detail]);
 
-  const newFlight = () => {
-    if (confirm('Start a new flight? All checklists are reset.')) resetAll();
-  };
+  const navLink = (id, label) => html`
+    <a href=${'#/' + id} class=${cls(route.section === id && 'active')} aria-current=${route.section === id ? 'page' : undefined}>${label}</a>`;
 
   return html`
     <div class=${cls('shell', charts && chartsFull && 'shell-full')}>
@@ -45,17 +46,22 @@ export function Layout({ lessons, children }) {
           ${charts && html`<button type="button" class="icon-btn side-hide" aria-label="Hide menu" title="Hide menu (more room for the chart)" onClick=${() => app.set({ chartsFull: true })}>${IconSidebar()}</button>`}
         </div>
 
-        <div class="field">
-          <label for="lesson">Lesson</label>
-          <select id="lesson" class="select mono" value=${lesson} onChange=${(e) => setLesson(e.target.value)}>
+        <div class="lesson-box">
+          <label for="lesson" class="label">Lesson</label>
+          <select id="lesson" class="lesson-select" value=${lesson} onChange=${(e) => setLesson(e.target.value)}>
             ${lessons.map((l) => html`<option value=${l.id}>${l.title || l.id}</option>`)}
           </select>
+          <nav class="nav nav-sub" aria-label="This lesson">
+            ${LESSON_NAV.map(([id, label]) => navLink(id, label))}
+          </nav>
         </div>
 
-        <nav class="nav" aria-label="Sections">
-          ${NAV.map(([id, label]) => html`
-            <a href=${'#/' + id} class=${cls(route.section === id && 'active')} aria-current=${route.section === id ? 'page' : undefined}>${label}</a>`)}
-        </nav>
+        <div class="nav-group">
+          <div class="label">General</div>
+          <nav class="nav" aria-label="Checklists and procedures">
+            ${REF_NAV.map(([id, label]) => navLink(id, label))}
+          </nav>
+        </div>
 
         ${isAdmin(profile) && html`
           <div class="nav-group">
@@ -66,7 +72,6 @@ export function Layout({ lessons, children }) {
           </div>`}
 
         <div class="sidebar-foot">
-          <button class="btn btn-warn" onClick=${newFlight}>New flight</button>
           <a href="#/account" class="user-chip">
             <span class="avatar">${initials(profile)}</span>
             <span class="user-meta">

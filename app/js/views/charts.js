@@ -2,7 +2,7 @@
 // personal). Instructors (Edit / Full access) upload, crop, sort and delete.
 import { html, useState, useEffect, cls } from '../lib.js';
 import { app, canEdit } from '../state.js';
-import { listCharts, chartBlob, uploadChart, updateChart, replaceChartFile, deleteChart } from '../api.js';
+import { listCharts, chartBlob, prefetchCharts, uploadChart, updateChart, replaceChartFile, deleteChart } from '../api.js';
 import { ChartViewer } from './chartviewer.js';
 import { Cropper } from './cropper.js';
 import { PageHeader } from './layout.js';
@@ -27,6 +27,7 @@ export function ChartsView({ lessons }) {
   const lesson = lessons.find((l) => l.id === lessonId) || lessons[0];
   const { charts, error, reload } = useCharts(lesson.id);
   const editor = canEdit(profile);
+  useEffect(() => { if (charts?.length) prefetchCharts(charts); }, [charts]);
 
   if (route.detail === 'manage') {
     if (!editor) return html`<section class="panel empty-panel"><p class="muted">You need edit rights for this page.</p></section>`;
@@ -57,6 +58,7 @@ export function ChartsView({ lessons }) {
   return html`
     <div class="charts">
       ${error && html`<p class="msg msg-error" role="alert">${error}</p>`}
+      ${charts.offline && html`<p class="msg msg-warn small" role="status">No network: showing the charts saved on this device.</p>`}
       ${chart
         ? html`<${ChartViewer} key=${chart.id} chart=${chart} userId=${user.id} left=${picker} />`
         : html`
