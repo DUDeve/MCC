@@ -4,7 +4,7 @@ import { app, initAuth, isAdmin, setLesson, go } from './state.js';
 import { listLessons, listChecklists, listAbnormals } from './api.js';
 import { loadProgress } from './progress.js';
 import { Layout } from './views/layout.js';
-import { LoginView, SetPasswordView, NoAccessView } from './views/auth.js';
+import { LoginView, SetPasswordView, NoAccessView, ProfileErrorView } from './views/auth.js';
 import { ChecklistsView } from './views/checklists.js';
 import { AbnormalsView } from './views/abnormals.js';
 import { AdminView } from './views/admin.js';
@@ -37,7 +37,11 @@ function App() {
   if (!ready) return html`<div class="boot">Loading…</div>`;
   if (!DEMO && !user) return html`<${LoginView} />`;
   if (needPassword) return html`<${SetPasswordView} />`;
-  if (!profile) return html`<div class="boot">Loading profile…</div>`;
+  if (!profile) {
+    return state.profileError
+      ? html`<${ProfileErrorView} message=${state.profileError} />`
+      : html`<div class="boot">Loading profile…</div>`;
+  }
   if (!profile.active) return html`<${NoAccessView} />`;
   if (error && DEMO) {
     return html`<div class="boot">This site is not connected yet. Enter the Supabase URL and anon key in app/js/config.js.</div>`;

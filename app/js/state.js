@@ -11,6 +11,7 @@ export const app = createStore({
   profile: null,
   needPassword: false,
   authError: '',
+  profileError: '',
   lesson: localStorage.getItem('mcc.lesson') || 'MCC1a+b',
   route: parseRoute(),
 });
@@ -67,51 +68,55 @@ export async function initAuth() {
   const linkError = /error_description=([^&]+)/.exec(hash);
 
   const db = await getClient();
-  db.auth.onAuthStateChange((event, session) => {
+  // Profiles are loaded by initAuth, signIn and retryProfile; the callback only
+  // reacts to password recovery and sign-out (e.g. in another tab).
+  db.auth.onAuthStateChange((event) => {
     if (event === 'PASSWORD_RECOVERY') app.set({ needPassword: true });
-    if (event === 'SIGNED_OUT') app.set({ user: null, profile: null, needPassword: false });
-    if (session?.user && session.user.id !== app.get().user?.id) {
-      // Defer the profile query so it does not run inside the auth callback.
-      setTimeout(() => refreshProfile(session.user), 0);
-    }
+    if (event === 'SIGNED_OUT') app.set({ user: null, profile: null, profileError: '', needPassword: false });
   });
 
   const { data } = await db.auth.getSession();
   const user = data.session?.user || null;
-  let profile = null;
-  let authError = linkError ? decodeURIComponent(linkError[1].replace(/\+/g, ' ')) : '';
-  if (user) {
-    try { profile = await loadProfile(user); } catch (e) { authError = e.message; }
-  }
+  const authError = linkError ? decodeURIComponent(linkError[1].replace(/\+/g, ' ')) : '';
+  const { profile, profileError } = user ? await tryLoadProfile(user) : { profile: null, profileError: '' };
   if (hash.includes('access_token=') || linkError) history.replaceState(null, '', location.pathname + '#/');
-  app.set({ ready: true, user, profile, authError, needPassword: !!user && (fromInvite || fromRecovery), route: parseRoute() });
+  app.set({ ready: true, user, profile, profileError, authError, needPassword: !!user && (fromInvite || fromRecovery), route: parseRoute() });
   if (user && fromInvite) logEvent('login');
 }
 
-async function refreshProfile(user) {
+// Never leaves the app waiting: returns either a profile or an error text.
+async function tryLoadProfile(user) {
   try {
     const profile = await loadProfile(user);
-    app.set({ user, profile });
+    if (!profile) return { profile: null, profileError: 'This account has no profile yet. Please ask an admin to set it up.' };
+    return { profile, profileError: '' };
   } catch (e) {
-    app.set({ user, authError: e.message });
+    return { profile: null, profileError: e.message };
   }
+}
+
+export async function retryProfile() {
+  const user = app.get().user;
+  if (!user) return;
+  app.set({ profileError: '' });
+  app.set(await tryLoadProfile(user));
 }
 
 export async function signIn(email, password) {
   const db = await getClient();
   const { data, error } = await db.auth.signInWithPassword({ email: email.trim(), password });
   if (error) throw new Error(error.message === 'Invalid login credentials' ? 'Email or password is wrong.' : error.message);
-  const profile = await loadProfile(data.user);
-  app.set({ user: data.user, profile, authError: '' });
-  await logEvent('login');
+  const result = await tryLoadProfile(data.user);
+  app.set({ user: data.user, ...result, authError: '' });
+  if (result.profile) await logEvent('login');
 }
 
 export async function signOut() {
   if (DEMO) return;
-  await logEvent('logout');
+  if (app.get().profile?.active) await logEvent('logout');
   const db = await getClient();
   await db.auth.signOut();
-  app.set({ user: null, profile: null });
+  app.set({ user: null, profile: null, profileError: '' });
 }
 
 export async function sendPasswordReset(email) {

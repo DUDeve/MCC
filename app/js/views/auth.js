@@ -1,5 +1,5 @@
 import { html, useState } from '../lib.js';
-import { app, signIn, sendPasswordReset, setPassword, signOut } from '../state.js';
+import { app, signIn, sendPasswordReset, setPassword, signOut, retryProfile } from '../state.js';
 import { IconLogo } from '../icons.js';
 
 function AuthCard({ title, children }) {
@@ -89,6 +89,17 @@ export function SetPasswordView() {
         ${error && html`<p class="msg msg-error" role="alert">${error}</p>`}
         <button class="btn btn-primary btn-block" disabled=${busy}>${busy ? 'Saving…' : 'Save password'}</button>
       </form>
+    <//>`;
+}
+
+export function ProfileErrorView({ message }) {
+  const [busy, setBusy] = useState(false);
+  const retry = async () => { setBusy(true); await retryProfile(); setBusy(false); };
+  return html`
+    <${AuthCard} title="Could not load your account">
+      <p class="msg msg-error" role="alert">${message}</p>
+      <button class="btn btn-primary btn-block" onClick=${retry} disabled=${busy}>${busy ? 'Trying…' : 'Try again'}</button>
+      <button class="btn btn-ghost btn-block" onClick=${signOut}>Sign out</button>
     <//>`;
 }
 
