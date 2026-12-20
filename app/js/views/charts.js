@@ -6,7 +6,7 @@ import { listCharts, chartBlob, uploadChart, updateChart, replaceChartFile, dele
 import { ChartViewer } from './chartviewer.js';
 import { Cropper } from './cropper.js';
 import { PageHeader } from './layout.js';
-import { IconPrev, IconNext, IconExpand, IconShrink } from '../icons.js';
+import { IconPrev, IconNext, IconSidebar } from '../icons.js';
 
 function useCharts(lessonId) {
   const [state, setState] = useState({ charts: null, error: '' });
@@ -39,30 +39,30 @@ export function ChartsView({ lessons }) {
   const goTo = (c) => { if (c) location.hash = `#/charts/${c.id}`; };
   const toggleFull = () => app.set({ chartsFull: !chartsFull });
 
+  const picker = html`
+    <div class="charts-left">
+      ${chartsFull && html`<button type="button" class="icon-btn charts-menu-btn" aria-label="Show menu" title="Show menu" onClick=${toggleFull}>${IconSidebar()}</button>`}
+      ${chart && html`
+        <div class="pick-group">
+          <button type="button" class="pick-btn" aria-label="Previous chart" disabled=${idx === 0} onClick=${() => goTo(charts[idx - 1])}>${IconPrev()}</button>
+          <label class="sr-only" for="chart-pick">Chart</label>
+          <select id="chart-pick" class="pick-select" value=${chart.id} onChange=${(e) => goTo(charts.find((c) => c.id === e.target.value))}>
+            ${charts.map((c) => html`<option value=${c.id}>${c.name}</option>`)}
+          </select>
+          <button type="button" class="pick-btn" aria-label="Next chart" disabled=${idx >= charts.length - 1} onClick=${() => goTo(charts[idx + 1])}>${IconNext()}</button>
+        </div>`}
+      ${editor && html`<a class="btn btn-ghost btn-sm" href="#/charts/manage">Manage</a>`}
+    </div>`;
+
   return html`
     <div class="charts">
-      <div class="charts-bar">
-        ${chart ? html`
-          <div class="charts-pick">
-            <button type="button" class="icon-btn" aria-label="Previous chart" disabled=${idx === 0} onClick=${() => goTo(charts[idx - 1])}>${IconPrev()}</button>
-            <label class="sr-only" for="chart-pick">Chart</label>
-            <select id="chart-pick" class="select charts-select" value=${chart.id} onChange=${(e) => goTo(charts.find((c) => c.id === e.target.value))}>
-              ${charts.map((c, i) => html`<option value=${c.id}>${i + 1}. ${c.name}</option>`)}
-            </select>
-            <button type="button" class="icon-btn" aria-label="Next chart" disabled=${idx >= charts.length - 1} onClick=${() => goTo(charts[idx + 1])}>${IconNext()}</button>
-            <span class="muted small charts-count">${idx + 1} / ${charts.length} · ${lesson.title || lesson.id}</span>
-          </div>` : html`<h1 class="charts-h1">Charts · ${lesson.title || lesson.id}</h1>`}
-        <div class="row-end">
-          ${editor && html`<a class="btn btn-ghost btn-sm" href="#/charts/manage">Manage</a>`}
-          ${chart && html`<button type="button" class="icon-btn" aria-pressed=${!!chartsFull} aria-label=${chartsFull ? 'Show menu' : 'Full screen'} title=${chartsFull ? 'Show menu' : 'Full screen'} onClick=${toggleFull}>${chartsFull ? IconShrink() : IconExpand()}</button>`}
-        </div>
-      </div>
       ${error && html`<p class="msg msg-error" role="alert">${error}</p>`}
       ${chart
-        ? html`<${ChartViewer} key=${chart.id} chart=${chart} userId=${user.id} />`
-        : html`<section class="panel empty-panel"><p class="muted">No charts for this lesson yet.</p>
+        ? html`<${ChartViewer} key=${chart.id} chart=${chart} userId=${user.id} left=${picker} />`
+        : html`
+          <div class="charts-bar">${picker}</div>
+          <section class="panel empty-panel"><h1 class="charts-h1">Charts · ${lesson.title || lesson.id}</h1><p class="muted">No charts for this lesson yet.</p>
             ${editor ? html`<a class="btn btn-primary" href="#/charts/manage">Upload charts</a>` : html`<p class="fine">Your instructor uploads the charts.</p>`}</section>`}
-      ${chart && html`<p class="fine charts-hint">Two fingers move and zoom · double tap zooms in · with Apple Pencil the pencil draws and fingers only move. Your markings are private.</p>`}
     </div>`;
 }
 

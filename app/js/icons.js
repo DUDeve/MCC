@@ -30,3 +30,5 @@ export const IconExpand = (o) => svg(html`<path d="M14 4h6v6M10 20H4v-6M20 4l-7 
 export const IconShrink = (o) => svg(html`<path d="M4 14h6v6M20 10h-6V4M10 14l-7 7M14 10l7-7"></path>`, o);
 export const IconPrev = (o) => svg(html`<path d="M15 5l-7 7 7 7"></path>`, o);
 export const IconNext = (o) => svg(html`<path d="M9 5l7 7-7 7"></path>`, o);
+export const IconRedo = (o) => svg(html`<path d="M15 14l5-5-5-5"></path><path d="M20 9H10a6 6 0 000 12h3"></path>`, o);
+export const IconSidebar = (o) => svg(html`<rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M9 4v16"></path>`, o);

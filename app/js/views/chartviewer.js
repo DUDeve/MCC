@@ -7,7 +7,7 @@
 // Markings are stored in image pixels per user and chart (only the user sees them).
 import { html, useState, useEffect, useRef, cls } from '../lib.js';
 import { chartBlob, getMarks, saveMarks } from '../api.js';
-import { IconHand, IconPen, IconMarker, IconLine, IconText, IconEraser, IconUndo, IconTrash, IconPlus, IconMinus, IconFit, IconRotate } from '../icons.js';
+import { IconHand, IconPen, IconMarker, IconLine, IconText, IconEraser, IconUndo, IconRedo, IconTrash, IconPlus, IconMinus, IconRotate } from '../icons.js';
 
 const TOOLS = [
   ['move', 'Move and zoom', IconHand], ['pen', 'Pen', IconPen], ['hl', 'Highlighter', IconMarker],
@@ -83,23 +83,24 @@ function hitMark(m, ip, tol) {
   return false;
 }
 
-export function ChartViewer({ chart, userId }) {
+export function ChartViewer({ chart, userId, left }) {
   const wrap = useRef(null);
   const canvas = useRef(null);
   const s = useRef(null);
   if (!s.current) {
     s.current = { M: new DOMMatrix(), rot: 0, fitK: 1, img: null, marks: [], undo: [], cur: null, ptrs: new Map(),
-      drawId: null, g: null, penSeen: false, fitted: false, W: 0, H: 0, dpr: 1, lastTap: null, raf: 0, saveTimer: 0, dirty: false };
+      redo: [], drawId: null, g: null, penSeen: false, fitted: false, W: 0, H: 0, dpr: 1, lastTap: null, raf: 0, saveTimer: 0, dirty: false };
   }
   const [tool, setToolState] = useState(lastTool);
   const [color, setColorState] = useState(lastColor);
-  const [ui, setUi] = useState({ loading: true, error: '', status: '', canUndo: false, count: 0, zoom: 100 });
+  const [ui, setUi] = useState({ loading: true, error: '', status: '', canUndo: false, canRedo: false, count: 0, zoom: 100 });
+  const [palette, setPalette] = useState(false);
   const toolRef = useRef(tool);
   const colorRef = useRef(color);
   toolRef.current = tool;
   colorRef.current = color;
   const setTool = (t) => { lastTool = t; setToolState(t); };
-  const setColor = (c) => { lastColor = c; setColorState(c); if (toolRef.current === 'move' || toolRef.current === 'erase') setTool('pen'); };
+  const setColor = (c) => { lastColor = c; setColorState(c); setPalette(false); if (toolRef.current === 'move' || toolRef.current === 'erase') setTool('pen'); };
 
   const st = s.current;
 
@@ -141,7 +142,8 @@ export function ChartViewer({ chart, userId }) {
   function apply(A) { st.M = A.multiply(st.M); draw(); }
   function zoomAt(p, f) {
     const k = scaleOf(st.M);
-    const nk = Math.max(st.fitK * 0.5, Math.min(MAX_SCALE, k * f));
+    const nk = Math.max(st.fitK, Math.min(MAX_SCALE, k * f));
+    if (nk <= st.fitK * 1.001) { fit(); return; } // 100 % = whole chart, centred
     const ff = nk / k;
     apply(new DOMMatrix().translate(p.x, p.y).scale(ff).translate(-p.x, -p.y));
     showZoom();
@@ -163,24 +165,31 @@ export function ChartViewer({ chart, userId }) {
       .then(() => setUi((u) => ({ ...u, status: 'saved' })))
       .catch((e) => setUi((u) => ({ ...u, status: 'error:' + e.message })));
   }
+  function changed() {
+    st.dirty = true;
+    clearTimeout(st.saveTimer);
+    st.saveTimer = setTimeout(flushSave, 800);
+    setUi((u) => ({ ...u, status: 'saving', canUndo: st.undo.length > 0, canRedo: st.redo.length > 0, count: st.marks.length }));
+    draw();
+  }
   function commit(next) {
     st.undo.push(st.marks);
     if (st.undo.length > 100) st.undo.shift();
+    st.redo = [];
     st.marks = next;
-    st.dirty = true;
-    clearTimeout(st.saveTimer);
-    st.saveTimer = setTimeout(flushSave, 800);
-    setUi((u) => ({ ...u, status: 'saving', canUndo: true, count: next.length }));
-    draw();
+    changed();
   }
   function undo() {
     if (!st.undo.length) return;
+    st.redo.push(st.marks);
     st.marks = st.undo.pop();
-    st.dirty = true;
-    clearTimeout(st.saveTimer);
-    st.saveTimer = setTimeout(flushSave, 800);
-    setUi((u) => ({ ...u, status: 'saving', canUndo: st.undo.length > 0, count: st.marks.length }));
-    draw();
+    changed();
+  }
+  function redo() {
+    if (!st.redo.length) return;
+    st.undo.push(st.marks);
+    st.marks = st.redo.pop();
+    changed();
   }
   function clearAll() {
     if (!st.marks.length || !confirm('Remove all your markings on this chart?')) return;
@@ -289,7 +298,7 @@ export function ChartViewer({ chart, userId }) {
         const d = dist(g[0], g[1]);
         const k = scaleOf(st.M);
         let f = st.g.dist ? d / st.g.dist : 1;
-        f = Math.max(st.fitK * 0.5, Math.min(MAX_SCALE, k * f)) / k;
+        f = Math.max(st.fitK, Math.min(MAX_SCALE, k * f)) / k;
         apply(new DOMMatrix().translate(m.x, m.y).scale(f).translate(-st.g.mid.x, -st.g.mid.y));
         st.g = { mid: m, dist: d };
         showZoom();
@@ -353,7 +362,7 @@ export function ChartViewer({ chart, userId }) {
       c.height = Math.round(H * st.dpr);
       c.style.width = W + 'px';
       c.style.height = H + 'px';
-      if (!st.fitted) fit();
+      if (!st.fitted || Math.abs(scaleOf(st.M) / st.fitK - 1) < 0.01) fit();
       else { apply(new DOMMatrix().translate((W - old.W) / 2, (H - old.H) / 2)); }
       paint();
     });
@@ -389,9 +398,10 @@ export function ChartViewer({ chart, userId }) {
         st.img = img;
         st.marks = Array.isArray(marks) ? marks : [];
         st.undo = [];
+        st.redo = [];
         st.fitted = false;
         fit();
-        setUi((u) => ({ ...u, loading: false, error: '', count: st.marks.length, canUndo: false }));
+        setUi((u) => ({ ...u, loading: false, error: '', count: st.marks.length, canUndo: false, canRedo: false }));
       } catch (e) {
         if (alive) setUi((u) => ({ ...u, loading: false, error: e.message || 'Could not load the chart.' }));
       }
@@ -400,31 +410,46 @@ export function ChartViewer({ chart, userId }) {
   }, [chart.id, chart.storage_path]);
 
   const status = ui.status === 'saving' ? 'Saving…' : ui.status === 'saved' ? 'Saved' : ui.status.startsWith('error:') ? 'Not saved' : '';
+  const colorName = COLORS.find(([c]) => c === color)?.[1] || '';
 
   return html`
-    <div class="cv" ref=${wrap}>
-      <canvas ref=${canvas} class=${cls('cv-canvas', tool === 'move' ? 'is-move' : 'is-draw')} aria-label=${`Chart ${chart.name}`} role="img"></canvas>
-      ${ui.loading && html`<div class="cv-msg">Loading chart…</div>`}
-      ${ui.error && html`<div class="cv-msg error" role="alert">${ui.error}</div>`}
-
-      <div class="cv-rail" role="toolbar" aria-label="Chart tools">
-        ${TOOLS.map(([id, label, Icon]) => html`
-          <button type="button" class=${cls('cv-btn', tool === id && 'on')} aria-pressed=${tool === id} aria-label=${label} title=${label} onClick=${() => setTool(id)}>${Icon()}</button>`)}
-        <span class="cv-sep"></span>
-        ${COLORS.map(([c, name]) => html`
-          <button type="button" class=${cls('cv-swatch', color === c && 'on')} style=${{ '--sw': c }} aria-pressed=${color === c} aria-label=${`Colour ${name}`} title=${name} onClick=${() => setColor(c)}></button>`)}
-        <span class="cv-sep"></span>
-        <button type="button" class="cv-btn" aria-label="Undo" title="Undo" disabled=${!ui.canUndo} onClick=${undo}>${IconUndo()}</button>
-        <button type="button" class="cv-btn" aria-label="Remove all my markings" title="Remove all my markings" disabled=${!ui.count} onClick=${clearAll}>${IconTrash()}</button>
+    <div class="cv-page">
+      <div class="charts-bar">
+        ${left}
+        <div class="cv-tools" role="toolbar" aria-label="Chart tools">
+          <div class="cv-group">
+            ${TOOLS.map(([id, label, Icon]) => html`
+              <button type="button" class=${cls('cv-btn', tool === id && 'on')} aria-pressed=${tool === id} aria-label=${label} title=${label} onClick=${() => setTool(id)}>${Icon()}</button>`)}
+            <div class="cv-color">
+              <button type="button" class="cv-btn" aria-haspopup="true" aria-expanded=${palette} aria-label=${`Colour: ${colorName}`} title="Colour" onClick=${() => setPalette(!palette)}>
+                <span class="cv-dot" style=${{ background: color }}></span>
+              </button>
+              ${palette && html`
+                <div class="cv-pop" role="menu">
+                  ${COLORS.map(([c, name]) => html`
+                    <button type="button" role="menuitemradio" aria-checked=${color === c} class=${cls('cv-swatch', color === c && 'on')} style=${{ '--sw': c }} aria-label=${name} title=${name} onClick=${() => setColor(c)}></button>`)}
+                </div>
+                <div class="cv-pop-scrim" onClick=${() => setPalette(false)}></div>`}
+            </div>
+          </div>
+          <div class="cv-group">
+            <button type="button" class="cv-btn" aria-label="Undo" title="Undo" disabled=${!ui.canUndo} onClick=${undo}>${IconUndo()}</button>
+            <button type="button" class="cv-btn" aria-label="Redo" title="Redo" disabled=${!ui.canRedo} onClick=${redo}>${IconRedo()}</button>
+            <button type="button" class="cv-btn" aria-label="Remove all my markings" title="Remove all my markings" disabled=${!ui.count} onClick=${clearAll}>${IconTrash()}</button>
+          </div>
+          <div class="cv-group">
+            <button type="button" class="cv-btn" aria-label="Zoom out" disabled=${ui.zoom <= 100} onClick=${() => zoomAt(center(), 1 / 1.5)}>${IconMinus()}</button>
+            <button type="button" class="cv-btn cv-pct" aria-label=${`Zoom ${ui.zoom} %, tap to fit the whole chart`} title="Fit whole chart" onClick=${fit}>${ui.zoom}%</button>
+            <button type="button" class="cv-btn" aria-label="Zoom in" onClick=${() => zoomAt(center(), 1.5)}>${IconPlus()}</button>
+            <button type="button" class="cv-btn" aria-label="Rotate 90 degrees" title="Rotate" onClick=${rotate}>${IconRotate()}</button>
+          </div>
+        </div>
       </div>
-
-      <div class="cv-zoom" role="toolbar" aria-label="View">
-        <button type="button" class="cv-btn" aria-label="Zoom out" onClick=${() => zoomAt(center(), 1 / 1.5)}>${IconMinus()}</button>
-        <button type="button" class="cv-btn cv-pct" aria-label="Fit chart to screen" title="Fit to screen" onClick=${fit}>${ui.zoom}%</button>
-        <button type="button" class="cv-btn" aria-label="Zoom in" onClick=${() => zoomAt(center(), 1.5)}>${IconPlus()}</button>
-        <button type="button" class="cv-btn" aria-label="Fit chart to screen" title="Fit to screen" onClick=${fit}>${IconFit()}</button>
-        <button type="button" class="cv-btn" aria-label="Rotate 90 degrees" title="Rotate" onClick=${rotate}>${IconRotate()}</button>
+      <div class="cv" ref=${wrap}>
+        <canvas ref=${canvas} class=${cls('cv-canvas', tool === 'move' ? 'is-move' : 'is-draw')} aria-label=${`Chart ${chart.name}`} role="img"></canvas>
+        ${ui.loading && html`<div class="cv-msg">Loading chart…</div>`}
+        ${ui.error && html`<div class="cv-msg error" role="alert">${ui.error}</div>`}
+        ${status && html`<div class=${cls('cv-status', ui.status.startsWith('error:') && 'error')} role="status" title=${ui.status.slice(6)}>${status}</div>`}
       </div>
-      ${status && html`<div class=${cls('cv-status', ui.status.startsWith('error:') && 'error')} role="status" title=${ui.status.slice(6)}>${status}</div>`}
     </div>`;
 }

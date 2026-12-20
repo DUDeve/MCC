@@ -2,7 +2,7 @@ import { html, useState, useEffect, cls } from '../lib.js';
 import { DEMO } from '../config.js';
 import { app, setLesson, signOut, isAdmin, ROLE_LABELS, setDemoRole } from '../state.js';
 import { resetAll } from '../progress.js';
-import { IconLogo, IconMenu, IconClose } from '../icons.js';
+import { IconLogo, IconMenu, IconClose, IconSidebar } from '../icons.js';
 
 const NAV = [
   ['briefing', 'Briefing'],
@@ -38,10 +38,11 @@ export function Layout({ lessons, children }) {
       <aside class=${cls('sidebar', open && 'open')}>
         <div class="brand">
           ${IconLogo({ size: 28, stroke: 'var(--accent)' })}
-          <div>
+          <div class="grow">
             <div class="brand-name">MCC</div>
             <div class="brand-sub">Training Companion</div>
           </div>
+          ${charts && html`<button type="button" class="icon-btn side-hide" aria-label="Hide menu" title="Hide menu (more room for the chart)" onClick=${() => app.set({ chartsFull: true })}>${IconSidebar()}</button>`}
         </div>
 
         <div class="field">
