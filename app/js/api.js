@@ -226,3 +226,120 @@ export async function adminCreateUser({ action, email, full_name, role, password
   }
   if (data?.error) throw new Error(data.error);
 }
+
+// ---------------------------------------------------------------------------
+// Charts: image files per lesson in the private bucket 'charts'.
+// Demo mode keeps the list in localStorage and the files in IndexedDB.
+// ---------------------------------------------------------------------------
+const DEMO_CHARTS = 'mcc.demo.charts';
+const demoCharts = () => { try { return JSON.parse(localStorage.getItem(DEMO_CHARTS) || '[]'); } catch { return []; } };
+const saveDemoCharts = (list) => localStorage.setItem(DEMO_CHARTS, JSON.stringify(list));
+
+function idbStore(mode, fn) {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open('mcc-demo', 1);
+    open.onupgradeneeded = () => open.result.createObjectStore('files');
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const tx = open.result.transaction('files', mode);
+      const req = fn(tx.objectStore('files'));
+      tx.oncomplete = () => resolve(req?.result);
+      tx.onerror = () => reject(tx.error);
+    };
+  });
+}
+
+const safePart = (s) => String(s).replace(/\+/g, 'plus').replace(/[^A-Za-z0-9_-]/g, '_');
+const extOf = (type) => (type === 'image/jpeg' ? 'jpg' : 'png');
+const blobCache = new Map();
+
+export async function listCharts(lessonId) {
+  if (DEMO) return demoCharts().filter((c) => c.lesson_id === lessonId).sort((a, b) => a.sort - b.sort);
+  const db = await getClient();
+  return check(await db.from('charts').select('id, lesson_id, name, storage_path, mime, size_bytes, sort, created_at')
+    .eq('lesson_id', lessonId).order('sort').order('created_at'));
+}
+
+export async function chartBlob(chart) {
+  if (blobCache.has(chart.storage_path)) return blobCache.get(chart.storage_path);
+  let blob;
+  if (DEMO) blob = await idbStore('readonly', (s) => s.get(chart.storage_path));
+  else {
+    const db = await getClient();
+    const { data, error } = await db.storage.from('charts').download(chart.storage_path);
+    if (error) throw new Error(error.message);
+    blob = data;
+  }
+  if (!blob) throw new Error('Chart file not found.');
+  blobCache.set(chart.storage_path, blob);
+  return blob;
+}
+
+async function putFile(lessonId, blob) {
+  const path = `${safePart(lessonId)}/${crypto.randomUUID()}.${extOf(blob.type)}`;
+  if (DEMO) await idbStore('readwrite', (s) => s.put(blob, path));
+  else {
+    const db = await getClient();
+    const { error } = await db.storage.from('charts').upload(path, blob, { contentType: blob.type, upsert: false });
+    if (error) throw new Error(error.message);
+  }
+  return path;
+}
+
+async function removeFile(path) {
+  blobCache.delete(path);
+  if (DEMO) return idbStore('readwrite', (s) => s.delete(path));
+  const db = await getClient();
+  await db.storage.from('charts').remove([path]);
+}
+
+export async function uploadChart(lessonId, blob, name, sort) {
+  const storage_path = await putFile(lessonId, blob);
+  const row = { lesson_id: lessonId, name, storage_path, mime: blob.type, size_bytes: blob.size, sort };
+  if (DEMO) { saveDemoCharts([...demoCharts(), { ...row, id: crypto.randomUUID(), created_at: new Date().toISOString() }]); return; }
+  const db = await getClient();
+  const { error } = await db.from('charts').insert(row);
+  if (error) { await removeFile(storage_path); throw new Error(error.message); }
+}
+
+export async function updateChart(chart, patch) {
+  if (DEMO) { saveDemoCharts(demoCharts().map((c) => (c.id === chart.id ? { ...c, ...patch } : c))); return; }
+  const db = await getClient();
+  const rows = check(await db.from('charts').update(patch).eq('id', chart.id).select('id'));
+  if (!rows.length) throw new Error('Not saved: you may not have edit rights.');
+}
+
+export async function replaceChartFile(chart, blob) {
+  const storage_path = await putFile(chart.lesson_id, blob);
+  await updateChart(chart, { storage_path, mime: blob.type, size_bytes: blob.size });
+  await removeFile(chart.storage_path);
+}
+
+export async function deleteChart(chart) {
+  if (DEMO) saveDemoCharts(demoCharts().filter((c) => c.id !== chart.id));
+  else {
+    const db = await getClient();
+    const rows = check(await db.from('charts').delete().eq('id', chart.id).select('id'));
+    if (!rows.length) throw new Error('Not deleted: you may not have edit rights.');
+  }
+  await removeFile(chart.storage_path);
+}
+
+// Personal markings: only visible to the user who made them.
+const marksKey = (userId, chartId) => `mcc.marks.${userId}.${chartId}`;
+
+export async function getMarks(userId, chartId) {
+  if (DEMO) { try { return JSON.parse(localStorage.getItem(marksKey(userId, chartId)) || '[]'); } catch { return []; } }
+  const db = await getClient();
+  const row = check(await db.from('chart_marks').select('marks').eq('chart_id', chartId).maybeSingle());
+  return row?.marks || [];
+}
+
+export async function saveMarks(userId, chartId, marks) {
+  if (DEMO) { localStorage.setItem(marksKey(userId, chartId), JSON.stringify(marks)); return; }
+  const db = await getClient();
+  check(await db.from('chart_marks').upsert(
+    { user_id: userId, chart_id: chartId, marks, updated_at: new Date().toISOString() },
+    { onConflict: 'user_id,chart_id' },
+  ));
+}

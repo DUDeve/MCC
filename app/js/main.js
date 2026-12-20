@@ -13,6 +13,7 @@ import { PlannedView, AccountView } from './views/misc.js';
 import { TabbedDocsView } from './views/tabbed.js';
 import { EditorView } from './views/editor.js';
 import { PerformanceView } from './views/performance.js';
+import { ChartsView } from './views/charts.js';
 
 function useContent(userId, version) {
   const [content, setContent] = useState(null);
@@ -76,6 +77,7 @@ function App() {
     case 'procedures': view = html`<${TabbedDocsView} docs=${content.procedures} section="procedures" title="Procedures" kind="procedure" />`; break;
     case 'limitations': view = html`<${TabbedDocsView} docs=${content.limitations} section="limitations" title="Limitations" kind="limitation" />`; break;
     case 'performance': view = html`<${PerformanceView} lessons=${content.lessons} tables=${content.performance} />`; break;
+    case 'charts': view = html`<${ChartsView} lessons=${content.lessons} />`; break;
     case 'edit': view = html`<${EditorView} content=${content} />`; break;
     case 'admin': view = isAdmin(profile) ? html`<${AdminView} />` : html`<${PlannedView} section="none" />`; break;
     case 'account': view = html`<${AccountView} />`; break;

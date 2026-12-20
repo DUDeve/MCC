@@ -17,8 +17,9 @@ const NAV = [
 const initials = (p) => (p?.full_name || p?.email || '?').split(/[\s.@]+/).filter(Boolean).slice(0, 2).map((s) => s[0].toUpperCase()).join('');
 
 export function Layout({ lessons, children }) {
-  const { route, lesson, profile } = app.get();
+  const { route, lesson, profile, chartsFull } = app.get();
   const [open, setOpen] = useState(false);
+  const charts = route.section === 'charts' && route.detail !== 'manage';
   useEffect(() => setOpen(false), [route.section, route.detail]);
 
   const newFlight = () => {
@@ -26,7 +27,7 @@ export function Layout({ lessons, children }) {
   };
 
   return html`
-    <div class="shell">
+    <div class=${cls('shell', charts && chartsFull && 'shell-full')}>
       <header class="topbar">
         <button class="icon-btn" aria-label=${open ? 'Close menu' : 'Open menu'} aria-expanded=${open} onClick=${() => setOpen(!open)}>
           ${open ? IconClose() : IconMenu()}
@@ -83,7 +84,7 @@ export function Layout({ lessons, children }) {
       </aside>
       ${open && html`<div class="scrim" onClick=${() => setOpen(false)}></div>`}
 
-      <main class="main" id="main">
+      <main class=${cls('main', charts && 'main-charts')} id="main">
         ${DEMO && html`<div class="demo-banner">Demo mode – no login, content from the bundled files. Changes stay on this device.</div>`}
         ${children}
       </main>

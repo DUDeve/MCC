@@ -4,7 +4,6 @@ import { app, ROLE_LABELS, setMyName, setPassword, signOut } from '../state.js';
 import { PageHeader } from './layout.js';
 
 const PLANNED = {
-  charts: ['Charts', 'Charts per lesson, uploaded by instructors.'],
 };
 
 export function PlannedView({ section }) {

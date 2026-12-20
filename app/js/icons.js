@@ -12,3 +12,21 @@ export const IconMenu = (o) => svg(html`<path d="M4 7h16M4 12h16M4 17h16"></path
 export const IconClose = (o) => svg(html`<path d="M6 6l12 12M18 6L6 18"></path>`, o);
 export const IconDiamond = (o) => svg(html`<path d="M12 2l10 10-10 10L2 12z"></path>`, o);
 export const IconBack = (o) => svg(html`<path d="M15 5l-7 7 7 7"></path>`, o);
+
+// Chart tools
+export const IconHand = (o) => svg(html`<path d="M8 13V5.5a1.5 1.5 0 013 0V11M11 10V4.5a1.5 1.5 0 013 0V11M14 10.5V6a1.5 1.5 0 013 0v7.5c0 4-2.5 7-6.5 7-3 0-4.5-1.5-6-4l-2-3.5a1.5 1.5 0 012.6-1.5L8 15"></path>`, o);
+export const IconPen = (o) => svg(html`<path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 013 3L8 19z"></path><path d="M14.5 6.5l3 3"></path>`, o);
+export const IconMarker = (o) => svg(html`<path d="M9 15l-4 4h6l1-1"></path><path d="M9 15l8.5-8.5a2.1 2.1 0 013 3L12 18z"></path>`, o);
+export const IconLine = (o) => svg(html`<path d="M5 19L19 5"></path><circle cx="5" cy="19" r="1.5"></circle><circle cx="19" cy="5" r="1.5"></circle>`, o);
+export const IconText = (o) => svg(html`<path d="M5 6V4h14v2M12 4v16M9 20h6"></path>`, o);
+export const IconEraser = (o) => svg(html`<path d="M8 20h12M5.5 14.5l8-8a2 2 0 012.8 0l2.2 2.2a2 2 0 010 2.8L12 18H9z"></path>`, o);
+export const IconUndo = (o) => svg(html`<path d="M9 14L4 9l5-5"></path><path d="M4 9h10a6 6 0 010 12h-3"></path>`, o);
+export const IconTrash = (o) => svg(html`<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"></path>`, o);
+export const IconPlus = (o) => svg(html`<path d="M12 5v14M5 12h14"></path>`, o);
+export const IconMinus = (o) => svg(html`<path d="M5 12h14"></path>`, o);
+export const IconFit = (o) => svg(html`<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"></path>`, o);
+export const IconRotate = (o) => svg(html`<path d="M20 12a8 8 0 11-2.3-5.7"></path><path d="M20 4v5h-5"></path>`, o);
+export const IconExpand = (o) => svg(html`<path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"></path>`, o);
+export const IconShrink = (o) => svg(html`<path d="M4 14h6v6M20 10h-6V4M10 14l-7 7M14 10l7-7"></path>`, o);
+export const IconPrev = (o) => svg(html`<path d="M15 5l-7 7 7 7"></path>`, o);
+export const IconNext = (o) => svg(html`<path d="M9 5l7 7-7 7"></path>`, o);
