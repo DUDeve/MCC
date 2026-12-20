@@ -3,6 +3,14 @@
 // The deploy workflow reads the first version number for version.json.
 export const CHANGES = [
   {
+    version: '0.9.6',
+    date: '2026-12-20',
+    title: 'Smooth trackpad zoom',
+    items: [
+      'Pinch to zoom on a laptop trackpad is smooth now (also in Safari on the Mac).',
+    ],
+  },
+  {
     version: '0.9.5',
     date: '2026-12-20',
     title: 'Charts stay on screen',

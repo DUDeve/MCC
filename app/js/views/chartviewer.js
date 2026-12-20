@@ -123,7 +123,11 @@ export function ChartViewer({ chart, userId, left }) {
     if (st.cur) drawMark(ctx, st.cur);
   }
   const draw = () => { if (!st.raf) st.raf = requestAnimationFrame(paint); };
-  const showZoom = () => setUi((u) => ({ ...u, zoom: Math.round((scaleOf(st.M) / st.fitK) * 100) }));
+  let zoomRaf = 0;
+  const showZoom = () => {
+    if (zoomRaf) return;
+    zoomRaf = requestAnimationFrame(() => { zoomRaf = 0; setUi((u) => ({ ...u, zoom: Math.round((scaleOf(st.M) / st.fitK) * 100) })); });
+  };
 
   function fit() {
     const { img, W, H, rot } = st;
@@ -339,12 +343,29 @@ export function ChartViewer({ chart, userId, left }) {
     const upN = (e) => up(e);
     const cancel = (e) => up(e, true);
 
+    // Mouse wheel and trackpad pinch in Chrome/Firefox/Edge (pinch arrives as
+    // wheel with ctrlKey). Lines/pages are turned into pixels first.
     const wheel = (e) => {
       if (!st.img) return;
       e.preventDefault();
       const p = pos(e);
-      const f = Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0018));
+      const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1);
+      const f = Math.exp(-Math.max(-100, Math.min(100, dy)) * (e.ctrlKey ? 0.012 : 0.0018));
       zoomAt(p, f);
+    };
+    // Trackpad pinch in Safari on the Mac comes as gesture events with a scale.
+    // On iPad the same events come with two-finger touches, which the pointer
+    // handlers already use: then only block the page zoom.
+    let gScale = 1;
+    const touching = () => [...st.ptrs.values()].some((q) => q.type === 'touch');
+    const gStart = (e) => { e.preventDefault(); gScale = 1; };
+    const gChange = (e) => {
+      e.preventDefault();
+      if (!st.img || touching() || !e.scale) return;
+      const r = c.getBoundingClientRect();
+      const p = e.clientX ? { x: e.clientX - r.left, y: e.clientY - r.top } : center();
+      zoomAt(p, e.scale / gScale);
+      gScale = e.scale;
     };
     const noGesture = (e) => e.preventDefault(); // Safari page pinch
 
@@ -353,8 +374,9 @@ export function ChartViewer({ chart, userId, left }) {
     c.addEventListener('pointerup', upN);
     c.addEventListener('pointercancel', cancel);
     c.addEventListener('wheel', wheel, { passive: false });
-    el.addEventListener('gesturestart', noGesture);
-    el.addEventListener('gesturechange', noGesture);
+    el.addEventListener('gesturestart', gStart);
+    el.addEventListener('gesturechange', gChange);
+    el.addEventListener('gestureend', noGesture);
     el.addEventListener('touchmove', noGesture, { passive: false });
 
     const ro = new ResizeObserver(() => {
@@ -382,8 +404,9 @@ export function ChartViewer({ chart, userId, left }) {
       c.removeEventListener('pointerup', upN);
       c.removeEventListener('pointercancel', cancel);
       c.removeEventListener('wheel', wheel);
-      el.removeEventListener('gesturestart', noGesture);
-      el.removeEventListener('gesturechange', noGesture);
+      el.removeEventListener('gesturestart', gStart);
+      el.removeEventListener('gesturechange', gChange);
+      el.removeEventListener('gestureend', noGesture);
       el.removeEventListener('touchmove', noGesture);
     };
   }, []);
