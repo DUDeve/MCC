@@ -1,6 +1,6 @@
 import { html, useState } from '../lib.js';
 import { DEMO } from '../config.js';
-import { app, setMyName, setPassword, signOut, applyUpdate } from '../state.js';
+import { app, canEdit, setMyName, setPassword, signOut, applyUpdate } from '../state.js';
 import { CHANGES, APP_VERSION } from '../changelog.js';
 import { PageHeader } from './layout.js';
 
@@ -56,20 +56,21 @@ export function AccountView() {
 }
 
 function AppInfo() {
-  const { updateReady } = app.get();
+  const { updateReady, profile } = app.get();
   return html`
     <section class="panel form">
       <h2 class="h2">App</h2>
       <div class="field"><label>Version on this device</label><div class="mono">${APP_VERSION}</div></div>
       <div class="row-end">
-        <a class="btn btn-ghost" href="#/changes">Version history</a>
+        ${canEdit(profile) && html`<a class="btn btn-ghost" href="#/changes">Version history</a>`}
         ${updateReady && html`<button class="btn btn-primary" onClick=${applyUpdate}>Reload to update</button>`}
       </div>
     </section>`;
 }
 
 export function ChangesView() {
-  const { updateReady, updateVersion } = app.get();
+  const { updateReady, updateVersion, profile } = app.get();
+  if (!canEdit(profile)) return html`<section class="panel empty-panel"><p class="muted">Version ${APP_VERSION}</p></section>`;
   return html`
     <${PageHeader} kicker=${`App · version ${APP_VERSION}`} title="Version history">
       ${updateReady && html`<button class="btn btn-primary" onClick=${applyUpdate}>Update to ${updateVersion || 'the new version'}</button>`}

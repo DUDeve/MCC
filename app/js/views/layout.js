@@ -1,7 +1,7 @@
 import { html, useState, useEffect, cls } from '../lib.js';
 import { DEMO } from '../config.js';
 import { APP_VERSION } from '../changelog.js';
-import { app, setLesson, signOut, isAdmin, setDemoRole, applyUpdate } from '../state.js';
+import { app, setLesson, signOut, isAdmin, canEdit, setDemoRole, applyUpdate } from '../state.js';
 import { IconLogo, IconMenu, IconClose, IconSidebar } from '../icons.js';
 
 // Two levels: what belongs to the selected lesson, and what is the same for every lesson.
@@ -90,14 +90,16 @@ export function Layout({ lessons, children }) {
               </select>
             </div>` : html`<button class="btn btn-ghost btn-sm" onClick=${signOut}>Sign out</button>`}
           <p class="sim-only">For simulator use only</p>
-          <a class="app-ver" href="#/changes">Version ${APP_VERSION} · What's new</a>
+          ${canEdit(profile)
+            ? html`<a class="app-ver" href="#/changes">Version ${APP_VERSION} · What's new</a>`
+            : html`<p class="app-ver">Version ${APP_VERSION}</p>`}
         </div>
       </aside>
       ${open && html`<div class="scrim" onClick=${() => setOpen(false)}></div>`}
 
       <main class=${cls('main', charts && 'main-charts')} id="main">
         ${DEMO && html`<div class="demo-banner">Demo mode – no login, content from the bundled files. Changes stay on this device.</div>`}
-        ${updateReady && html`<div class="net-banner update" role="status"><span>${updateVersion ? `Version ${updateVersion}` : 'A new version'} of the app is ready. <a href="#/changes">What's new</a></span><button type="button" class="btn btn-primary btn-sm" onClick=${applyUpdate}>Reload</button></div>`}
+        ${updateReady && html`<div class="net-banner update" role="status"><span>${updateVersion ? `Version ${updateVersion}` : 'A new version'} of the app is ready.${canEdit(profile) ? html` <a href="#/changes">What's new</a>` : ''}</span><button type="button" class="btn btn-primary btn-sm" onClick=${applyUpdate}>Reload</button></div>`}
         ${children}
       </main>
     </div>`;
