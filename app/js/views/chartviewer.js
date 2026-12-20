@@ -139,7 +139,21 @@ export function ChartViewer({ chart, userId, left }) {
     showZoom();
   }
 
-  function apply(A) { st.M = A.multiply(st.M); draw(); }
+  // Keep the chart on screen (like a photo or PDF viewer): an edge can move up
+  // to the edge of the view but not further; a side that is smaller than the
+  // view stays centred.
+  function clamp() {
+    const { img, W, H } = st;
+    if (!img || !W || !H) return;
+    const pts = [[0, 0], [img.width, 0], [0, img.height], [img.width, img.height]]
+      .map(([x, y]) => st.M.transformPoint(new DOMPoint(x, y)));
+    const minX = Math.min(...pts.map((q) => q.x)), maxX = Math.max(...pts.map((q) => q.x));
+    const minY = Math.min(...pts.map((q) => q.y)), maxY = Math.max(...pts.map((q) => q.y));
+    const fix = (min, max, size) => (max - min <= size ? size / 2 - (min + max) / 2 : min > 0 ? -min : max < size ? size - max : 0);
+    const dx = fix(minX, maxX, W), dy = fix(minY, maxY, H);
+    if (Math.abs(dx) > 0.01 || Math.abs(dy) > 0.01) st.M = new DOMMatrix().translate(dx, dy).multiply(st.M);
+  }
+  function apply(A) { st.M = A.multiply(st.M); clamp(); draw(); }
   function zoomAt(p, f) {
     const k = scaleOf(st.M);
     const nk = Math.max(st.fitK, Math.min(MAX_SCALE, k * f));

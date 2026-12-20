@@ -6,7 +6,7 @@ import { listCharts, chartBlob, prefetchCharts, uploadChart, updateChart, replac
 import { ChartViewer } from './chartviewer.js';
 import { Cropper } from './cropper.js';
 import { PageHeader } from './layout.js';
-import { IconPrev, IconNext, IconSidebar } from '../icons.js';
+import { IconPrev, IconNext, IconSidebar, IconFolder, IconCloudOk } from '../icons.js';
 
 function useCharts(lessonId) {
   const [state, setState] = useState({ charts: null, error: '' });
@@ -60,9 +60,10 @@ export function ChartsView({ lessons }) {
           <button type="button" class="pick-btn" aria-label="Next chart" disabled=${idx >= charts.length - 1} onClick=${() => goTo(charts[idx + 1])}>${IconNext()}</button>
         </div>`}
       ${chartsFull && !online && html`<span class="top-offline" role="status"><span class="off-dot"></span>Offline</span>`}
-      ${saved && html`<span class=${saved.done === saved.total ? 'off-state ok' : 'off-state'} title=${saved.done === saved.total ? 'All charts of this lesson are saved on this device' : 'Saving the charts of this lesson on this device'}>
-        ${saved.done === saved.total ? '✓ Saved on device' : `Saving ${saved.done}/${saved.total}`}</span>`}
-      ${editor && html`<a class="btn btn-ghost btn-sm" href="#/charts/manage">Manage</a>`}
+      ${saved && (saved.done === saved.total
+        ? html`<span class="off-state ok" role="img" aria-label="All charts of this lesson are saved on this device" title="All charts of this lesson are saved on this device">${IconCloudOk({ size: 22 })}</span>`
+        : html`<span class="off-state" title="Saving the charts of this lesson on this device">${saved.done}/${saved.total}</span>`)}
+      ${editor && html`<a class="icon-btn" href="#/charts/manage" aria-label="Manage charts" title="Manage charts (upload, crop, sort)">${IconFolder()}</a>`}
     </div>`;
 
   return html`

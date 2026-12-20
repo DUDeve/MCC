@@ -3,6 +3,15 @@
 // The deploy workflow reads the first version number for version.json.
 export const CHANGES = [
   {
+    version: '0.9.5',
+    date: '2026-12-20',
+    title: 'Charts stay on screen',
+    items: [
+      'A chart can no longer be pushed out of view: its edges stop at the edge of the screen, and a chart smaller than the view stays centred.',
+      'The chart name in the chart choice is no longer squeezed; "Manage" and "saved on device" are now small symbols.',
+    ],
+  },
+  {
     version: '0.9.4',
     date: '2026-12-20',
     title: 'Update notice',
