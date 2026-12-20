@@ -23,7 +23,7 @@ function useCharts(lessonId) {
 }
 
 export function ChartsView({ lessons }) {
-  const { lesson: lessonId, route, profile, user, chartsFull } = app.get();
+  const { lesson: lessonId, route, profile, user, chartsFull, online } = app.get();
   const lesson = lessons.find((l) => l.id === lessonId) || lessons[0];
   const { charts, error, reload } = useCharts(lesson.id);
   const editor = canEdit(profile);
@@ -59,8 +59,9 @@ export function ChartsView({ lessons }) {
           </select>
           <button type="button" class="pick-btn" aria-label="Next chart" disabled=${idx >= charts.length - 1} onClick=${() => goTo(charts[idx + 1])}>${IconNext()}</button>
         </div>`}
+      ${chartsFull && !online && html`<span class="top-offline" role="status"><span class="off-dot"></span>Offline</span>`}
       ${saved && html`<span class=${saved.done === saved.total ? 'off-state ok' : 'off-state'} title=${saved.done === saved.total ? 'All charts of this lesson are saved on this device' : 'Saving the charts of this lesson on this device'}>
-        ${saved.done === saved.total ? '✓ Offline' : `Saving ${saved.done}/${saved.total}`}</span>`}
+        ${saved.done === saved.total ? '✓ Saved on device' : `Saving ${saved.done}/${saved.total}`}</span>`}
       ${editor && html`<a class="btn btn-ghost btn-sm" href="#/charts/manage">Manage</a>`}
     </div>`;
 

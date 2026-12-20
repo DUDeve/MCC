@@ -34,6 +34,7 @@ export function Layout({ lessons, children }) {
           ${open ? IconClose() : IconMenu()}
         </button>
         <span class="topbar-title">MCC · ${lessons.find((l) => l.id === lesson)?.title || lesson}</span>
+        ${!online && html`<span class="top-offline" role="status"><span class="off-dot"></span>Offline</span>`}
       </header>
 
       <aside class=${cls('sidebar', open && 'open')}>
@@ -72,6 +73,8 @@ export function Layout({ lessons, children }) {
           </div>`}
 
         <div class="sidebar-foot">
+          ${!online && html`<div class="side-offline" role="status" title="You see the content saved on this device. Your entries are sent when you are back online.">
+            <span class="off-dot"></span><span><b>Offline</b><br /><span class="small">Saved content · entries sent later</span></span></div>`}
           <a href="#/account" class="user-chip">
             <span class="avatar">${initials(profile)}</span>
             <span class="user-meta">
@@ -93,7 +96,6 @@ export function Layout({ lessons, children }) {
 
       <main class=${cls('main', charts && 'main-charts')} id="main">
         ${DEMO && html`<div class="demo-banner">Demo mode – no login, content from the bundled files. Changes stay on this device.</div>`}
-        ${!online && html`<div class="net-banner" role="status">Offline · you see the content saved on this device. Your entries are sent when you are back online.</div>`}
         ${updateReady && html`<div class="net-banner update" role="status"><span>A new version of the app is ready.</span><button type="button" class="btn btn-primary btn-sm" onClick=${applyUpdate}>Reload</button></div>`}
         ${children}
       </main>
