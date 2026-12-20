@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0B0F14">
+  <meta name="robots" content="noindex, nofollow">
+  <title>MCC Training Companion</title>
+  <link rel="stylesheet" href="css/app.css">
+  <!-- Libraries are loaded as ES modules. To self-host them, download the files
+       into app/vendor/ and point these entries there. -->
+  <script type="importmap">
+  {
+    "imports": {
+      "preact": "https://esm.sh/preact@10.24.3",
+      "preact/hooks": "https://esm.sh/preact@10.24.3/hooks",
+      "htm": "https://esm.sh/htm@3.1.1",
+      "@supabase/supabase-js": "https://esm.sh/@supabase/supabase-js@2.45.4"
+    }
+  }
+  </script>
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <div id="app"><div class="boot">Loading…</div></div>
+  <noscript>This app needs JavaScript.</noscript>
+</body>
+</html>

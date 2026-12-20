@@ -1,0 +1,14 @@
+.DS_Store
+__pycache__/
+*.pyc
+.env
+.env.*
+supabase/.temp/
+
+# Training content (QRH, Manual, lessons) stays out of the public repository.
+# It lives in Supabase behind the login; the local copies are for demo mode and the seed.
+app/data/*.json
+supabase/migrations/002_seed.sql
+
+# Local tool settings
+.claude/

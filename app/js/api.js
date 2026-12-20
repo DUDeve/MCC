@@ -1,0 +1,138 @@
+// Data access. In demo mode everything comes from app/data and localStorage,
+// otherwise from Supabase (row level security decides what a user may do).
+import { DEMO, SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
+
+let supabase = null;
+
+export async function getClient() {
+  if (DEMO) return null;
+  if (!supabase) {
+    const { createClient } = await import('@supabase/supabase-js');
+    supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+    });
+  }
+  return supabase;
+}
+
+async function loadJson(name) {
+  const res = await fetch(`data/${name}.json`, { cache: 'no-cache' });
+  if (!res.ok) throw new Error(`Could not load ${name}.json`);
+  return res.json();
+}
+
+function check({ data, error }) {
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+// ---------------------------------------------------------------------------
+// Content
+// ---------------------------------------------------------------------------
+export async function listChecklists() {
+  if (DEMO) {
+    const rows = await loadJson('checklists');
+    return rows.sort((a, b) => a.sort - b.sort);
+  }
+  const db = await getClient();
+  const rows = check(await db.from('documents').select('id, slug, title, sort, meta, body').eq('kind', 'checklist').order('sort'));
+  return rows.map((r) => ({ id: r.id, slug: r.slug, title: r.title, sort: r.sort, source: r.meta?.source || '', items: r.body || [] }));
+}
+
+export async function listAbnormals() {
+  if (DEMO) {
+    const rows = await loadJson('abnormals');
+    return rows.sort((a, b) => a.tab - b.tab);
+  }
+  const db = await getClient();
+  const rows = check(await db.from('documents').select('id, slug, title, subtitle, sort, meta, body').eq('kind', 'abnormal').order('sort'));
+  return rows.map((r) => ({
+    id: r.id, slug: r.slug, title: r.title, subtitle: r.subtitle,
+    tab: r.meta?.tab ?? r.sort, memory: !!r.meta?.memory, blocks: r.body,
+  }));
+}
+
+export async function listLessons() {
+  if (DEMO) return loadJson('lessons');
+  const db = await getClient();
+  return check(await db.from('lessons').select('id, title, sort, scenario').order('sort'));
+}
+
+// ---------------------------------------------------------------------------
+// Activity
+// ---------------------------------------------------------------------------
+export function deviceLabel() {
+  const ua = navigator.userAgent;
+  const touchMac = /Macintosh/.test(ua) && navigator.maxTouchPoints > 1;
+  const os = /iPad/.test(ua) || touchMac ? 'iPad' : /iPhone/.test(ua) ? 'iPhone' : /Android/.test(ua) ? 'Android'
+    : /Macintosh/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : /Linux/.test(ua) ? 'Linux' : 'Device';
+  const browser = /Edg\//.test(ua) ? 'Edge' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome'
+    : /Safari\//.test(ua) ? 'Safari' : 'Browser';
+  return `${os} · ${browser}`;
+}
+
+export async function logEvent(event) {
+  if (DEMO) return;
+  try {
+    const db = await getClient();
+    await db.from('activity_log').insert({ event, detail: { device: deviceLabel() } });
+  } catch (e) {
+    console.warn('Could not write activity log', e);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Admin
+// ---------------------------------------------------------------------------
+const demoUsers = [
+  { id: 'demo-admin', email: 'admin@example.com', full_name: 'Admin', role: 'admin', active: true, last_login: null, logins_30d: 0, never_signed_in: false },
+  { id: 'demo-edit', email: 'instructor.a@example.com', full_name: 'Instructor A', role: 'edit', active: true, last_login: null, logins_30d: 0, never_signed_in: false },
+  { id: 'demo-read', email: 'student.b@example.com', full_name: 'Student B', role: 'read', active: true, last_login: null, logins_30d: 0, never_signed_in: true },
+];
+
+export async function adminListUsers() {
+  if (DEMO) return demoUsers.map((u) => ({ ...u }));
+  const db = await getClient();
+  return check(await db.rpc('admin_list_users'));
+}
+
+export async function adminStats() {
+  if (DEMO) return { active_7d: 0, logins_7d: 0, users: demoUsers.length, never_signed_in: 1 };
+  const db = await getClient();
+  const rows = check(await db.rpc('admin_stats'));
+  return rows?.[0] || null;
+}
+
+export async function adminActivity(maxRows = 300) {
+  if (DEMO) return [];
+  const db = await getClient();
+  return check(await db.rpc('admin_activity', { max_rows: maxRows }));
+}
+
+export async function adminSetRole(id, role) {
+  if (DEMO) { const u = demoUsers.find((x) => x.id === id); if (u) u.role = role; return; }
+  const db = await getClient();
+  check(await db.rpc('admin_set_role', { target: id, new_role: role }));
+}
+
+export async function adminSetActive(id, active) {
+  if (DEMO) { const u = demoUsers.find((x) => x.id === id); if (u) u.active = active; return; }
+  const db = await getClient();
+  check(await db.rpc('admin_set_active', { target: id, is_active: active }));
+}
+
+export async function adminCreateUser({ action, email, full_name, role, password }) {
+  if (DEMO) {
+    demoUsers.push({ id: `demo-${Date.now()}`, email, full_name, role, active: true, last_login: null, logins_30d: 0, never_signed_in: true });
+    return;
+  }
+  const db = await getClient();
+  const redirect_to = location.origin + location.pathname;
+  const { data, error } = await db.functions.invoke('admin-users', { body: { action, email, full_name, role, password, redirect_to } });
+  if (error) {
+    let msg = error.message;
+    try { msg = (await error.context.json()).error || msg; } catch { /* keep message */ }
+    throw new Error(msg);
+  }
+  if (data?.error) throw new Error(data.error);
+}
