@@ -17,6 +17,7 @@ export const app = createStore({
   online: navigator.onLine !== false,
   offlineSession: false, // signed in from the copy on this device (no network)
   updateReady: false,
+  installPrompt: null, // Chrome/Edge/Android install prompt (see install.js)
   route: parseRoute(),
 });
 

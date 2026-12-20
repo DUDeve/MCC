@@ -2,6 +2,7 @@ import { html, render, useStore, useState, useEffect } from './lib.js';
 import { DEMO } from './config.js';
 import { BUILD, IS_DEV_BUILD } from './build.js';
 import { app, initAuth, isAdmin, setLesson, go } from './state.js';
+import './install.js'; // catches the Android/Chrome install prompt early
 import { listLessons, listDocs, syncPending, listCharts, prefetchCharts } from './api.js';
 import { loadProgress } from './progress.js';
 import { Layout } from './views/layout.js';

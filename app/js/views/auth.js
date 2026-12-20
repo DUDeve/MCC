@@ -1,8 +1,9 @@
 import { html, useState } from '../lib.js';
 import { app, signIn, sendPasswordReset, setPassword, signOut, retryProfile } from '../state.js';
 import { IconLogo } from '../icons.js';
+import { InstallHint } from '../install.js';
 
-function AuthCard({ title, children }) {
+function AuthCard({ title, children, install = false }) {
   return html`
     <main class="auth-wrap">
       <div class="auth-card">
@@ -12,6 +13,7 @@ function AuthCard({ title, children }) {
         </div>
         <h1 class="auth-title">${title}</h1>
         ${children}
+        ${install && html`<${InstallHint} />`}
         <p class="sim-only">For simulator use only</p>
       </div>
     </main>`;
@@ -40,7 +42,7 @@ export function LoginView() {
   };
 
   return html`
-    <${AuthCard} title=${mode === 'login' ? 'Sign in' : 'Reset password'}>
+    <${AuthCard} install title=${mode === 'login' ? 'Sign in' : 'Reset password'}>
       <form class="form" onSubmit=${submit}>
         <div class="field">
           <label for="email">Email</label>

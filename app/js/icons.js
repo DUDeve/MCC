@@ -34,3 +34,5 @@ export const IconRedo = (o) => svg(html`<path d="M15 14l5-5-5-5"></path><path d=
 export const IconSidebar = (o) => svg(html`<rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M9 4v16"></path>`, o);
 export const IconFolder = (o) => svg(html`<path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"></path><path d="M12 11v5M9.5 13.5h5"></path>`, o);
 export const IconCloudOk = (o) => svg(html`<path d="M7 18a4 4 0 01-.5-8 6 6 0 0111.5 1.5A3.5 3.5 0 0117.5 18z"></path><path d="M9.5 13.5l2 2 3.5-3.5"></path>`, o);
+export const IconShare = (o) => svg(html`<path d="M12 3v12M8 7l4-4 4 4"></path><path d="M8 11H6a1 1 0 00-1 1v8a1 1 0 001 1h12a1 1 0 001-1v-8a1 1 0 00-1-1h-2"></path>`, o);
+export const IconAddSquare = (o) => svg(html`<rect x="4" y="4" width="16" height="16" rx="3"></rect><path d="M12 8v8M8 12h8"></path>`, o);

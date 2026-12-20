@@ -3,6 +3,7 @@ import { DEMO } from '../config.js';
 import { APP_VERSION } from '../changelog.js';
 import { app, setLesson, signOut, isAdmin, canEdit, setDemoRole, applyUpdate } from '../state.js';
 import { IconLogo, IconMenu, IconClose, IconSidebar } from '../icons.js';
+import { InstallHint } from '../install.js';
 
 // Two levels: what belongs to the selected lesson, and what is the same for every lesson.
 const LESSON_NAV = [
@@ -100,6 +101,7 @@ export function Layout({ lessons, children }) {
       <main class=${cls('main', charts && 'main-charts')} id="main">
         ${DEMO && html`<div class="demo-banner">Demo mode – no login, content from the bundled files. Changes stay on this device.</div>`}
         ${updateReady && html`<div class="net-banner update" role="status"><span>${updateVersion ? `Version ${updateVersion}` : 'A new version'} of the app is available.${canEdit(profile) ? html` <a href="#/changes">What's new</a>` : ''}</span><button type="button" class="btn btn-primary btn-sm" onClick=${applyUpdate}>Reload now</button></div>`}
+        ${!charts && html`<${InstallHint} banner />`}
         ${children}
       </main>
     </div>`;

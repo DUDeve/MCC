@@ -3,6 +3,16 @@
 // The deploy workflow reads the first version number for version.json.
 export const CHANGES = [
   {
+    version: '0.9.7',
+    date: '2026-12-20',
+    title: 'Install as an app',
+    items: [
+      'When MCC is opened in the browser, the sign-in page and the app show how to add it to the home screen (iPad and iPhone: Share → Add to Home Screen).',
+      'On Android, and in Chrome or Edge on a laptop, an "Install app" button installs it directly.',
+      'The hint in the app can be hidden; it never shows in the installed app.',
+    ],
+  },
+  {
     version: '0.9.6',
     date: '2026-12-20',
     title: 'Smooth trackpad zoom',
