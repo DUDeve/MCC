@@ -3,6 +3,14 @@
 // The deploy workflow reads the first version number for version.json.
 export const CHANGES = [
   {
+    version: '0.9.1',
+    date: '2026-12-20',
+    title: 'Faster update notice',
+    items: [
+      'While the app stays open, it looks for a new version every 2 minutes.',
+    ],
+  },
+  {
     version: '0.9.0',
     date: '2026-12-20',
     title: 'Version history',

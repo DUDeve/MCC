@@ -143,7 +143,7 @@ if ('serviceWorker' in navigator) {
       } catch { /* no network: try again later */ }
     };
     // Check on start, when coming back to the app (iOS home screen apps do not
-    // always report this the same way), when the network returns, and every 15 min.
+    // always report this the same way), when the network returns, and every 2 min.
     let last = 0;
     const soon = () => { if (Date.now() - last > 20000) { last = Date.now(); check(); } };
     soon();
@@ -152,7 +152,8 @@ if ('serviceWorker' in navigator) {
     window.addEventListener('pageshow', soon);
     window.addEventListener('online', soon);
     document.addEventListener('touchstart', soon, { passive: true });
-    setInterval(check, 15 * 60 * 1000);
+    // While the app is open and visible, look every 2 minutes (a tiny request).
+    setInterval(() => { if (document.visibilityState === 'visible') check(); }, 2 * 60 * 1000);
   }).catch((e) => console.warn('Service worker not registered', e));
 }
 
