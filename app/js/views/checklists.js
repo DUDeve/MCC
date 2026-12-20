@@ -1,5 +1,5 @@
 import { html, useStore, cls } from '../lib.js';
-import { app, go } from '../state.js';
+import { app, go, canEdit } from '../state.js';
 import { progress, itemKey, isChecked, setChecked, resetChecklist, checklistStatus } from '../progress.js';
 import { PageHeader } from './layout.js';
 import { IconCheck, IconBack } from '../icons.js';
@@ -58,7 +58,10 @@ function ChecklistPanel({ checklist, checklists }) {
       <div class="panel-head">
         <a href="#/checklists" class="back-link">${IconBack({ size: 18 })} All checklists</a>
         <h2 id="cl-title">${checklist.title} Checklist</h2>
-        <span class="mono muted small">${st.done}/${st.total} checked</span>
+        <span class="row-end">
+          <span class="mono muted small">${st.done}/${st.total} checked</span>
+          ${canEdit(app.get().profile) && html`<a class="btn btn-ghost btn-sm" href=${'#/edit/checklist/' + checklist.slug}>Edit</a>`}
+        </span>
       </div>
       <div class="cl-items">
         ${items.map((it, i) => {

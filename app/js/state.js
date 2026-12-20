@@ -12,12 +12,17 @@ export const app = createStore({
   needPassword: false,
   authError: '',
   profileError: '',
+  contentVersion: 0,
   lesson: localStorage.getItem('mcc.lesson') || 'MCC1a+b',
   route: parseRoute(),
 });
 
 export const canEdit = (p) => p?.active && (p.role === 'edit' || p.role === 'admin');
 export const isAdmin = (p) => p?.active && p.role === 'admin';
+
+export function reloadContent() {
+  app.set((s) => ({ contentVersion: s.contentVersion + 1 }));
+}
 
 export function setLesson(id) {
   localStorage.setItem('mcc.lesson', id);

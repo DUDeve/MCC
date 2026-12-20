@@ -1,7 +1,7 @@
 import { html, useState, useEffect } from '../lib.js';
 import { DEMO } from '../config.js';
 import { app, ROLE_LABELS } from '../state.js';
-import { adminListUsers, adminStats, adminActivity, adminSetRole, adminSetActive, adminCreateUser } from '../api.js';
+import { adminListUsers, adminStats, adminActivity, adminSetRole, adminSetActive, adminCreateUser, adminSetName } from '../api.js';
 import { PageHeader } from './layout.js';
 
 const fmt = (ts) => (ts ? new Date(ts).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
@@ -80,7 +80,11 @@ export function AdminView() {
               return html`
                 <tr>
                   <th scope="row">
-                    <div class="strong">${u.full_name || '—'}${self ? html` <span class="muted small">(you)</span>` : ''}</div>
+                    <div class="name-line">
+                      <span class="strong">${u.full_name || '—'}</span>${self ? html` <span class="muted small">(you)</span>` : ''}
+                      <button class="tool" aria-label=${`Rename ${u.email}`} title="Rename"
+                        onClick=${() => { const n = prompt('Name', u.full_name || ''); if (n !== null && n.trim()) run(() => adminSetName(u.id, n)); }}>✎</button>
+                    </div>
                     <div class="muted small">${u.email}</div>
                   </th>
                   <td>

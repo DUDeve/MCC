@@ -5,8 +5,6 @@ import { PageHeader } from './layout.js';
 
 const PLANNED = {
   performance: ['Performance', 'Take-off and landing tables (digital, with check view against the QRH scan), lesson scenario and your own take-off data sheet.'],
-  limitations: ['Limitations', 'Standard speeds and limitations from the QRH and Training Manual, as editable text.'],
-  procedures: ['Procedures', 'Normal procedures (PF/PM) from Training Manual chapter 4, as editable text.'],
   charts: ['Charts', 'Charts per lesson, uploaded by instructors.'],
 };
 

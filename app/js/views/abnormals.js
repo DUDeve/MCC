@@ -1,6 +1,7 @@
 import { html, useState, cls } from '../lib.js';
-import { app } from '../state.js';
-import { IconDiamond, IconBack } from '../icons.js';
+import { app, canEdit } from '../state.js';
+import { Blocks } from '../blocks.js';
+import { IconBack } from '../icons.js';
 
 export function AbnormalsView({ abnormals }) {
   const { route } = app.get();
@@ -35,56 +36,19 @@ export function AbnormalsView({ abnormals }) {
 }
 
 function Procedure({ p, all }) {
+  const { profile } = app.get();
   return html`
-    <article class="panel proc">
+    <article class="panel proc" key=${p.slug}>
       <a href="#/abnormals" class="back-link">${IconBack({ size: 18 })} All abnormals</a>
-      <div class="kicker">QRH · Tab ${p.tab}</div>
+      <div class="row-between">
+        <div class="kicker">QRH · Tab ${p.tab}</div>
+        ${canEdit(profile) && html`<a class="btn btn-ghost btn-sm" href=${'#/edit/abnormal/' + p.slug}>Edit</a>`}
+      </div>
       <h2 class="proc-title">${p.title}</h2>
       ${p.subtitle && html`<div class="muted">${p.subtitle}</div>`}
       ${p.blocks
-        ? html`<div class="blocks">${p.blocks.map((b) => html`<${Block} b=${b} all=${all} />`)}</div>`
-        : html`<p class="pending-note">The text of this procedure is added in the next step (content import from the QRH).</p>`}
+        ? html`<${Blocks} blocks=${p.blocks} docs=${all} linkBase="#/abnormals/" />`
+        : html`<p class="pending-note">No text for this procedure yet.</p>`}
+      ${p.source && html`<p class="fine">Source: ${p.source}</p>`}
     </article>`;
-}
-
-function Block({ b, all }) {
-  switch (b.type) {
-    case 'step':
-      return html`
-        <div class="step">
-          <div>
-            <div class="step-action">${b.n ? `${b.n}. ` : ''}${b.action}</div>
-            ${b.sub && html`<div class="step-sub">${b.sub}</div>`}
-          </div>
-          <div class="step-resp">
-            ${b.response && html`<div class="mono">${b.response}</div>`}
-            ${b.monitored && html`<div class="monitored mono">MONITORED ACTION</div>`}
-          </div>
-          <div>${b.who && html`<span class="who mono">${b.who}</span>`}</div>
-        </div>`;
-    case 'condition':
-      return html`
-        <div class="cond">
-          <div class="cond-head">${IconDiamond({ size: 16 })} ${b.text}</div>
-          <div class="cond-body">${(b.blocks || []).map((c) => html`<${Block} b=${c} all=${all} />`)}</div>
-        </div>`;
-    case 'note':
-      return html`<p class="note"><b>Note:</b> ${b.text}</p>`;
-    case 'caution':
-      return html`<div class="caution"><div class="caution-label mono">CAUTION</div>${b.text}</div>`;
-    case 'ref': {
-      const target = all.find((a) => a.slug === b.target);
-      return html`
-        <div class="step">
-          <div class="step-action">${b.n ? `${b.n}. ` : ''}${b.text} ${target ? html`<a href=${'#/abnormals/' + target.slug}>${b.label}</a>` : b.label} ${b.after || ''}</div>
-          <div></div><div></div>
-        </div>`;
-    }
-    case 'text':
-      return html`<p class="plain">${b.text}</p>`;
-    case 'end':
-      return html`<div class="proc-end mono">PROCEDURE COMPLETED</div>`;
-    default:
-      return null;
-  }
 }

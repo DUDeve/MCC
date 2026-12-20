@@ -5,6 +5,7 @@ import { resetAll } from '../progress.js';
 import { IconLogo, IconMenu, IconClose } from '../icons.js';
 
 const NAV = [
+  ['briefing', 'Briefing'],
   ['checklists', 'Normal Checklists'],
   ['abnormals', 'Abnormals'],
   ['performance', 'Performance'],

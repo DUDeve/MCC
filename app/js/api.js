@@ -29,33 +29,86 @@ function check({ data, error }) {
 // ---------------------------------------------------------------------------
 // Content
 // ---------------------------------------------------------------------------
-export async function listChecklists() {
+// One shape for all documents in the app:
+// { id, kind, slug, title, subtitle, sort, source, tab, memory, items (checklists) | blocks (others) }
+const FILES = { checklist: 'checklists', abnormal: 'abnormals', procedure: 'procedures', limitation: 'limitations' };
+const DEMO_KEY = 'mcc.demo.edits';
+const demoEdits = () => { try { return JSON.parse(localStorage.getItem(DEMO_KEY) || '{}'); } catch { return {}; } };
+
+function fromJson(kind, r) {
+  const body = kind === 'checklist' ? r.items : r.blocks;
+  return {
+    id: `${kind}:${r.slug}`, kind, slug: r.slug, title: r.title, subtitle: r.subtitle || '',
+    sort: r.sort ?? r.tab ?? 0, source: r.source || '', tab: r.tab, memory: !!r.memory,
+    ...(kind === 'checklist' ? { items: body || [] } : { blocks: body || null }),
+  };
+}
+
+function fromRow(r) {
+  return {
+    id: r.id, kind: r.kind, slug: r.slug, title: r.title, subtitle: r.subtitle || '', sort: r.sort,
+    source: r.meta?.source || '', tab: r.meta?.tab ?? r.sort, memory: !!r.meta?.memory,
+    ...(r.kind === 'checklist' ? { items: r.body || [] } : { blocks: r.body }),
+  };
+}
+
+export async function listDocs(kind) {
   if (DEMO) {
-    const rows = await loadJson('checklists');
+    const edits = demoEdits();
+    const rows = (await loadJson(FILES[kind])).map((r) => edits[`${kind}:${r.slug}`] || fromJson(kind, r));
     return rows.sort((a, b) => a.sort - b.sort);
   }
   const db = await getClient();
-  const rows = check(await db.from('documents').select('id, slug, title, sort, meta, body').eq('kind', 'checklist').order('sort'));
-  return rows.map((r) => ({ id: r.id, slug: r.slug, title: r.title, sort: r.sort, source: r.meta?.source || '', items: r.body || [] }));
+  const rows = check(await db.from('documents').select('id, kind, slug, title, subtitle, sort, meta, body').eq('kind', kind).order('sort'));
+  return rows.map(fromRow);
 }
 
-export async function listAbnormals() {
+export const listChecklists = () => listDocs('checklist');
+export const listAbnormals = () => listDocs('abnormal');
+
+export async function saveDoc(doc) {
+  const body = doc.kind === 'checklist' ? doc.items : doc.blocks;
   if (DEMO) {
-    const rows = await loadJson('abnormals');
-    return rows.sort((a, b) => a.tab - b.tab);
+    const edits = demoEdits();
+    edits[`${doc.kind}:${doc.slug}`] = { ...doc };
+    localStorage.setItem(DEMO_KEY, JSON.stringify(edits));
+    return;
   }
   const db = await getClient();
-  const rows = check(await db.from('documents').select('id, slug, title, subtitle, sort, meta, body').eq('kind', 'abnormal').order('sort'));
-  return rows.map((r) => ({
-    id: r.id, slug: r.slug, title: r.title, subtitle: r.subtitle,
-    tab: r.meta?.tab ?? r.sort, memory: !!r.meta?.memory, blocks: r.body,
-  }));
+  const meta = { source: doc.source || '' };
+  if (doc.kind === 'abnormal') { meta.tab = doc.tab; meta.memory = !!doc.memory; }
+  const rows = check(await db.from('documents')
+    .update({ title: doc.title, subtitle: doc.subtitle || '', meta, body })
+    .eq('id', doc.id)
+    .select('id'));
+  if (!rows.length) throw new Error('Not saved: you may not have edit rights.');
 }
 
 export async function listLessons() {
-  if (DEMO) return loadJson('lessons');
+  if (DEMO) {
+    const edits = demoEdits();
+    return (await loadJson('lessons')).map((l) => edits[`lesson:${l.id}`] || l);
+  }
   const db = await getClient();
   return check(await db.from('lessons').select('id, title, sort, scenario').order('sort'));
+}
+
+export async function saveLesson(lesson) {
+  if (DEMO) {
+    const edits = demoEdits();
+    edits[`lesson:${lesson.id}`] = { ...lesson };
+    localStorage.setItem(DEMO_KEY, JSON.stringify(edits));
+    return;
+  }
+  const db = await getClient();
+  const rows = check(await db.from('lessons').update({ title: lesson.title, scenario: lesson.scenario }).eq('id', lesson.id).select('id'));
+  if (!rows.length) throw new Error('Not saved: you may not have edit rights.');
+}
+
+export async function adminSetName(id, name) {
+  if (DEMO) return;
+  const db = await getClient();
+  check(await db.rpc('admin_set_name', { target: id, new_name: name }));
 }
 
 // ---------------------------------------------------------------------------
