@@ -502,3 +502,8 @@ html { touch-action: manipulation; }
 @media (display-mode: standalone) {
   .shell { position: fixed; top: 0; left: 0; right: 0; bottom: 0; height: auto; }
 }
+
+/* Memory items (thick frame in the QRH): red frame */
+.step.mem { border: 2px solid var(--red); background: #241517; }
+.cond-head.mem { border: 2px solid var(--red); border-radius: 8px; padding: 6px 10px; background: #241517; }
+.step.mem .step-action::before { content: 'M'; display: inline-block; margin-right: 8px; padding: 1px 5px; border-radius: 4px; background: var(--red); color: var(--bg); font: 700 11px var(--mono); vertical-align: 2px; }

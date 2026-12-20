@@ -223,10 +223,14 @@ function BlockFields({ b, path, draft, update, siblings, checklists = [] }) {
         <div class="ed-fields">
           ${input('sub', 'Line below (optional)', { grow: true })}
           <label class="check"><input type="checkbox" checked=${!!b.monitored} onChange=${(e) => set('monitored', e.target.checked)} /> Monitored action</label>
+          <label class="check"><input type="checkbox" checked=${!!b.memory} onChange=${(e) => set('memory', e.target.checked)} /> Memory item</label>
         </div>`;
     case 'condition':
       return html`
-        ${input('text', 'Condition', { grow: true })}
+        <div class="ed-fields">
+          ${input('text', 'Condition', { grow: true })}
+          <label class="check"><input type="checkbox" checked=${!!b.memory} onChange=${(e) => set('memory', e.target.checked)} /> Memory item</label>
+        </div>
         <div class="ed-nested"><${BlockListEditor} path=${[...path, 'blocks']} draft=${draft} update=${update} siblings=${siblings} checklists=${checklists} /></div>`;
     case 'section': case 'heading':
       return input('text', 'Text', { grow: true });

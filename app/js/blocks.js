@@ -21,7 +21,7 @@ function Block({ b, docs, linkBase }) {
   switch (b.type) {
     case 'step':
       return html`
-        <div class="step">
+        <div class=${b.memory ? 'step mem' : 'step'}>
           <div>
             <div class="step-action">${b.n ? `${b.n}. ` : ''}${b.action}</div>
             ${b.sub && html`<div class="step-sub">${b.sub}</div>`}
@@ -35,7 +35,7 @@ function Block({ b, docs, linkBase }) {
     case 'condition':
       return html`
         <div class="cond">
-          <div class="cond-head">${IconDiamond({ size: 16 })} ${b.text}</div>
+          <div class=${b.memory ? 'cond-head mem' : 'cond-head'}>${IconDiamond({ size: 16 })} ${b.text}</div>
           <div class="cond-body">${(b.blocks || []).map((c) => html`<${Block} b=${c} docs=${docs} linkBase=${linkBase} />`)}</div>
         </div>`;
     case 'section':
@@ -66,7 +66,7 @@ function Block({ b, docs, linkBase }) {
     case 'ref': {
       const target = docs.find((d) => d.slug === b.target);
       return html`
-        <div class="step">
+        <div class=${b.memory ? 'step mem' : 'step'}>
           <div class="step-action">${b.n ? `${b.n}. ` : ''}${b.text} ${target ? html`<a href=${linkBase + target.slug}>${b.label}</a>` : b.label} ${b.after || ''}</div>
           <div></div><div></div>
         </div>`;
