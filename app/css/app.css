@@ -489,10 +489,6 @@ html { touch-action: manipulation; }
 .mem-tag { display: inline-flex; align-items: center; gap: 6px; color: var(--red); font: 600 12px var(--mono); letter-spacing: .08em; text-transform: uppercase; }
 
 /* Account */
-.role-tag { display: inline-block; padding: 4px 10px; border-radius: 6px; border: 1px solid var(--line-2); font-weight: 600; font-size: 14px; }
-.role-admin { color: var(--amber); border-color: #5A4520; }
-.role-edit { color: var(--accent); border-color: #1F4E5A; }
-.role-read { color: var(--soft); }
 .cl-head-actions { align-items: center; gap: 16px; }
 
 /* Home screen app on iPad: cover the whole screen (no strip at the bottom) */

@@ -72,23 +72,12 @@ let updating = false;
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (updating) location.reload(); });
 }
-// Version of the app on this device (name of its offline cache) and a manual check.
+// Version of the app on this device (name of its offline cache).
 export async function appVersion() {
   const keys = 'caches' in window ? await caches.keys() : [];
   const own = keys.filter((k) => k.startsWith('mcc-app-')).map((k) => k.slice(8));
   return own.find((k) => !k.startsWith('__')) || (own.length ? 'local copy' : 'not installed');
 }
-export async function checkForUpdate() {
-  const reg = app.get().swReg;
-  if (!reg) return 'Offline use is not available in this browser.';
-  if (navigator.onLine === false) return 'You are offline.';
-  await reg.update();
-  await new Promise((r) => setTimeout(r, 1500));
-  if (reg.waiting) { app.set({ updateReady: reg }); return 'A new version is ready.'; }
-  if (reg.installing) return 'A new version is downloading…';
-  return 'The app is up to date.';
-}
-
 export function applyUpdate() {
   const reg = app.get().updateReady;
   if (!reg?.waiting) { location.reload(); return; }

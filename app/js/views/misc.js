@@ -1,6 +1,6 @@
 import { html, useState, useEffect } from '../lib.js';
 import { DEMO } from '../config.js';
-import { app, ROLE_LABELS, setMyName, setPassword, signOut, appVersion, checkForUpdate, applyUpdate } from '../state.js';
+import { app, setMyName, setPassword, signOut, appVersion, applyUpdate } from '../state.js';
 import { PageHeader } from './layout.js';
 
 const PLANNED = {
@@ -32,16 +32,13 @@ export function AccountView() {
   };
 
   return html`
-    <${PageHeader} kicker=${`${profile.full_name || profile.email} · ${ROLE_LABELS[profile.role] || ''}`} title="Account" />
+    <${PageHeader} kicker=${profile.full_name || profile.email} title="Account" />
     ${msg && html`<p class="msg msg-ok" role="status">${msg}</p>`}
     ${error && html`<p class="msg msg-error" role="alert">${error}</p>`}
     <div class="account-grid">
       <form class="panel form" onSubmit=${saveName}>
         <h2 class="h2">Profile</h2>
-        <div class="grid-2">
-          <div class="field"><label>Email</label><div class="mono">${profile.email}</div></div>
-          <div class="field"><label>Role</label><div><span class=${'role-tag role-' + profile.role}>${ROLE_LABELS[profile.role] || profile.role}</span></div></div>
-        </div>
+        <div class="field"><label>Email</label><div class="mono">${profile.email}</div></div>
         <div class="field"><label for="acc-name">Name</label><input id="acc-name" class="input" value=${name} onInput=${(e) => setName(e.target.value)} /></div>
         <div class="row-end"><button class="btn btn-primary">Save name</button></div>
       </form>
@@ -60,19 +57,11 @@ export function AccountView() {
 function AppInfo() {
   const { updateReady } = app.get();
   const [version, setVersion] = useState('…');
-  const [msg, setMsg] = useState('');
-  const [busy, setBusy] = useState(false);
   useEffect(() => { appVersion().then(setVersion); }, []);
-  const check = async () => { setBusy(true); setMsg(''); try { setMsg(await checkForUpdate()); } catch (e) { setMsg(e.message); } finally { setBusy(false); } };
   return html`
     <section class="panel form">
       <h2 class="h2">App</h2>
       <div class="field"><label>Version on this device</label><div class="mono">${version}</div></div>
-      ${msg && html`<p class="muted small" role="status">${msg}</p>`}
-      <div class="row-end">
-        ${updateReady
-          ? html`<button class="btn btn-primary" onClick=${applyUpdate}>Reload to update</button>`
-          : html`<button class="btn btn-ghost" disabled=${busy} onClick=${check}>${busy ? 'Checking…' : 'Check for updates'}</button>`}
-      </div>
+      ${updateReady && html`<div class="row-end"><button class="btn btn-primary" onClick=${applyUpdate}>Reload to update</button></div>`}
     </section>`;
 }

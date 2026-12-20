@@ -126,7 +126,6 @@ if ('serviceWorker' in navigator) {
     offer();
     watch(reg.installing);
     reg.addEventListener('updatefound', () => watch(reg.installing));
-    app.set({ swReg: reg });
     const check = () => { if (navigator.onLine !== false) reg.update().catch(() => {}); };
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
     setInterval(check, 30 * 60 * 1000);
