@@ -1,6 +1,7 @@
 // App state, sign-in and routing.
 import { createStore } from './lib.js';
 import { DEMO } from './config.js';
+import { BUILD, IS_DEV_BUILD } from './build.js';
 import { getClient, logEvent, syncPending, clearDeviceData } from './api.js';
 
 export const ROLE_LABELS = { read: 'Read', edit: 'Edit', admin: 'Full access' };
@@ -74,10 +75,9 @@ if ('serviceWorker' in navigator) {
 }
 // Version of the app on this device (name of its offline cache).
 export async function appVersion() {
-  const keys = 'caches' in window ? await caches.keys() : [];
-  const own = keys.filter((k) => k.startsWith('mcc-app-')).map((k) => k.slice(8));
-  return own.find((k) => !k.startsWith('__')) || (own.length ? 'local copy' : 'not installed');
+  return IS_DEV_BUILD ? 'local copy' : BUILD;
 }
+
 export function applyUpdate() {
   const reg = app.get().updateReady;
   if (!reg?.waiting) { location.reload(); return; }

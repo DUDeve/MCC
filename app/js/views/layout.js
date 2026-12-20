@@ -1,6 +1,6 @@
 import { html, useState, useEffect, cls } from '../lib.js';
 import { DEMO } from '../config.js';
-import { app, setLesson, signOut, isAdmin, ROLE_LABELS, setDemoRole, applyUpdate } from '../state.js';
+import { app, setLesson, signOut, isAdmin, setDemoRole, applyUpdate } from '../state.js';
 import { IconLogo, IconMenu, IconClose, IconSidebar } from '../icons.js';
 
 // Two levels: what belongs to the selected lesson, and what is the same for every lesson.
@@ -79,7 +79,6 @@ export function Layout({ lessons, children }) {
             <span class="avatar">${initials(profile)}</span>
             <span class="user-meta">
               <span class="user-name">${profile?.full_name || profile?.email}</span>
-              <span class="user-role">${ROLE_LABELS[profile?.role] || ''}</span>
             </span>
           </a>
           ${DEMO ? html`

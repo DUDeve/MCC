@@ -1,5 +1,6 @@
 import { html, render, useStore, useState, useEffect } from './lib.js';
 import { DEMO } from './config.js';
+import { BUILD, IS_DEV_BUILD } from './build.js';
 import { app, initAuth, isAdmin, setLesson, go } from './state.js';
 import { listLessons, listDocs, syncPending, listCharts, prefetchCharts } from './api.js';
 import { loadProgress } from './progress.js';
@@ -118,17 +119,31 @@ window.visualViewport?.addEventListener('resize', () => {
 // ---------------------------------------------------------------------------
 // Service worker: offline start and "new version" notice
 // ---------------------------------------------------------------------------
+// The script URL carries the build id, so a new version is never hidden by
+// the HTTP cache of sw.js. version.json (never cached) says which build is current.
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js').then((reg) => {
+  navigator.serviceWorker.register(`sw.js?v=${BUILD}`).then((reg) => {
     const offer = () => { if (reg.waiting && navigator.serviceWorker.controller) app.set({ updateReady: reg }); };
     // A new version may already be downloading when the app starts (iOS checks on launch).
     const watch = (w) => w?.addEventListener('statechange', () => { if (w.state === 'installed') offer(); });
     offer();
     watch(reg.installing);
     reg.addEventListener('updatefound', () => watch(reg.installing));
-    const check = () => { if (navigator.onLine !== false) reg.update().catch(() => {}); };
+    let latestSeen = BUILD;
+    const check = async () => {
+      if (IS_DEV_BUILD || navigator.onLine === false) return;
+      try {
+        const res = await fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' });
+        const { build } = await res.json();
+        if (!build || build === BUILD || build === latestSeen) { offer(); return; }
+        latestSeen = build;
+        await navigator.serviceWorker.register(`sw.js?v=${build}`); // downloads the new version
+      } catch { /* no network: try again later */ }
+    };
+    check();
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
-    setInterval(check, 30 * 60 * 1000);
+    window.addEventListener('online', check);
+    setInterval(check, 15 * 60 * 1000);
   }).catch((e) => console.warn('Service worker not registered', e));
 }
 

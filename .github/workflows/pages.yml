@@ -26,9 +26,12 @@ jobs:
       - name: Stamp service worker (build id and file list for offline use)
         run: |
           cd app
-          FILES=$(find . -type f ! -name sw.js ! -path './data/*' ! -name '.DS_Store' | sed 's|^\./||' | sort | awk '{printf "%s\x27%s\x27", (NR>1?", ":""), $0}')
-          sed -i "s|'__FILES__'|${FILES}|; s|__BUILD__|${GITHUB_SHA::8}|" sw.js
-          grep -c "mcc-app-" sw.js
+          BUILD=${GITHUB_SHA::8}
+          sed -i "s|__BUILD__|${BUILD}|" js/build.js
+          printf '{"build":"%s"}\n' "$BUILD" > version.json
+          FILES=$(find . -type f ! -name sw.js ! -name version.json ! -path './data/*' ! -name '.DS_Store' | sed 's|^\./||' | sort | awk '{printf "%s\x27%s\x27", (NR>1?", ":""), $0}')
+          sed -i "s|'__FILES__'|${FILES}|; s|__BUILD__|${BUILD}|" sw.js
+          grep -c "$BUILD" sw.js js/build.js version.json
       - uses: actions/upload-pages-artifact@v3
         with:
           path: app

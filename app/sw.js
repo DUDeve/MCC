@@ -61,6 +61,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
   if (url.origin !== self.location.origin) return; // Supabase etc.: straight to the network
+  if (url.pathname.endsWith('/version.json')) return; // always ask the server which version is current
 
   if (req.mode === 'navigate') {
     event.respondWith(DEV ? networkFirst(APP_CACHE, './') : cacheFirst(APP_CACHE, './', { ignoreSearch: true }));
