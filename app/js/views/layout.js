@@ -1,5 +1,6 @@
 import { html, useState, useEffect, cls } from '../lib.js';
 import { DEMO } from '../config.js';
+import { BUILD, IS_DEV_BUILD } from '../build.js';
 import { app, setLesson, signOut, isAdmin, setDemoRole, applyUpdate } from '../state.js';
 import { IconLogo, IconMenu, IconClose, IconSidebar } from '../icons.js';
 
@@ -89,6 +90,7 @@ export function Layout({ lessons, children }) {
               </select>
             </div>` : html`<button class="btn btn-ghost btn-sm" onClick=${signOut}>Sign out</button>`}
           <p class="sim-only">For simulator use only</p>
+          <p class="app-ver">Version ${IS_DEV_BUILD ? 'local' : BUILD}</p>
         </div>
       </aside>
       ${open && html`<div class="scrim" onClick=${() => setOpen(false)}></div>`}

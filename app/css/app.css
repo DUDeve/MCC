@@ -521,3 +521,4 @@ html { touch-action: manipulation; }
 .off-dot { width: 10px; height: 10px; flex: 0 0 10px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 0 3px rgba(255,181,71,.25); }
 .top-offline { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: #2A2112; border: 1px solid #5A4520; color: #FFE2B5; font: 600 12px var(--sans); white-space: nowrap; }
 .charts-left .top-offline { margin-left: 0; }
+.app-ver { margin: -6px 0 0; text-align: center; font: 500 10px var(--mono); color: #4E5E72; letter-spacing: .06em; }
