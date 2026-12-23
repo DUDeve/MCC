@@ -192,7 +192,6 @@ export function PerformanceView({ lessons, tables = [] }) {
           <div class="ds-grid">
             ${REST[tab].map(([k, label, span, kind, ph]) => html`<${Field} k=${k} label=${label} span=${span} kind=${kind} placeholder=${ph} data=${data} set=${set} />`)}
           </div>`}
-        <p class="fine pad">Only you can see this sheet. Speeds and distance come from the QRH tables; nothing else is checked by the app.</p>
       </section>
       <aside class="panel perf-ref">
         <h2 class="h2">Lesson scenario</h2>

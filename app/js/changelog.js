@@ -3,6 +3,14 @@
 // The deploy workflow reads the first version number for version.json.
 export const CHANGES = [
   {
+    version: '0.10.1',
+    date: '2026-12-23',
+    title: 'Performance: tidier sheet',
+    items: [
+      'The note below the data sheet is gone.',
+    ],
+  },
+  {
     version: '0.10.0',
     date: '2026-12-23',
     title: 'Performance: Calculate',
