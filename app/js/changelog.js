@@ -3,6 +3,16 @@
 // The deploy workflow reads the first version number for version.json.
 export const CHANGES = [
   {
+    version: '0.10.0',
+    date: '2026-12-23',
+    title: 'Performance: Calculate',
+    items: [
+      'Runway, wind, OAT, weight and anti-ice are now in one row on top. "Calculate" enters the speeds and the distance from the QRH tables into the data sheet.',
+      'If an input changes afterwards, the old speeds turn grey until you calculate again.',
+      '"Tables" opens all QRH tables in a window. The cell for your values is marked; every other table can be looked up freely.',
+    ],
+  },
+  {
     version: '0.9.7',
     date: '2026-12-20',
     title: 'Install as an app',

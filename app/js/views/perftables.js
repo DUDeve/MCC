@@ -1,9 +1,11 @@
 // QRH performance tables (take-off anti-ice off/on, landing) with a
 // conservative lookup: next higher weight, next higher temperature, next
 // lower headwind (any tailwind uses the 10 kts tailwind column). No
-// interpolation. The student still fills the data sheet by hand.
-import { html, useState, useEffect, cls } from '../lib.js';
+// interpolation. evaluate() reads the student's inputs and returns the values
+// for the data sheet; TablesDialog shows all tables for looking things up.
+import { html, useState, useEffect, useRef, cls } from '../lib.js';
 import { app, canEdit } from '../state.js';
+import { IconClose } from '../icons.js';
 
 const WINDS = [
   { key: 'tw10', label: 'Tailwind 10', kts: -10 },
@@ -20,6 +22,9 @@ const num = (s) => {
 
 // "9.600", "9 600" or "9600 lbs" → 9600
 export const weightNum = (s) => num(String(s ?? '').replace(/(\d)[.,' ](?=\d{3}(\D|$))/g, '$1'));
+
+// "12", "-5", "M05" (METAR) → 12, -5, -5
+export const tempNum = (s) => num(String(s ?? '').trim().replace(/^M\s*(?=\d)/i, '-'));
 
 // Wind as written on the sheet: "310/12", "31012KT", "310/12G22", "VRB03", "CALM"
 export function parseWind(s) {
@@ -64,11 +69,16 @@ function windIndex(w) {
   return { i: 4 };
 }
 
+const MIN_WEIGHT = 6000; // lbs, well below the empty weight of the aircraft
+
 export function lookup(tables, { weight, oat, wind }) {
   const res = { table: null, row: null, col: null, messages: [] };
   if (!tables.length) return res;
   const sorted = [...tables].sort((a, b) => a.weight - b.weight);
-  if (weight !== null) {
+  // Kilograms or a mistyped weight would silently end up in the lightest table.
+  if (weight !== null && weight < MIN_WEIGHT) {
+    res.messages.push(`${weight} is too low for a weight in lbs.`);
+  } else if (weight !== null) {
     res.table = sorted.find((t) => t.weight >= weight) || null;
     if (!res.table) res.messages.push(`${weight} lbs is above the heaviest table (${sorted[sorted.length - 1].weight} lbs).`);
   }
@@ -85,6 +95,64 @@ export function lookup(tables, { weight, oat, wind }) {
   if (wi?.error) res.messages.push(wi.error);
   else if (wi) res.col = wi.i;
   return res;
+}
+
+/** Which sheet fields the lookup uses, per mode. */
+export const PERF_KEYS = {
+  takeoff: { rwy: 'rwy', wind: 'wind', oat: 'oat', weight: 'tow' },
+  landing: { rwy: 'ldg_rwy', wind: 'ldg_wind', oat: 'ldg_oat', weight: 'ldg_weight' },
+};
+const NAMES = { rwy: 'RWY', wind: 'Wind', oat: 'OAT', weight: { takeoff: 'TOW', landing: 'Landing weight' } };
+
+/**
+ * Reads the sheet and finds the table cell.
+ *  problems: [{ key, text }] = inputs that are missing or not readable
+ *  complete: the cell was found
+ *  values:   what goes into the sheet ('' = not legible in the QRH scan)
+ *  sig:      identifies the inputs, to notice later changes
+ */
+export function evaluate(mode, data, tables) {
+  const landing = mode === 'landing';
+  const keys = PERF_KEYS[mode];
+  const raw = (k) => String(data[keys[k]] ?? '').trim();
+  const section = landing ? 'landing' : data.ai_on ? 'to-on' : 'to-off';
+  const list = tables.filter((t) => t.section === section).sort((a, b) => a.weight - b.weight);
+  const wc = windComponent(raw('wind'), raw('rwy'));
+  const q = { weight: weightNum(raw('weight')), oat: tempNum(raw('oat')), wind: wc.comp ? wc.comp.head : null };
+  const sel = lookup(list, q);
+
+  const problems = [];
+  const need = (k, ok, hint) => {
+    if (ok) return;
+    const name = k === 'weight' ? NAMES.weight[mode] : NAMES[k];
+    problems.push({ key: keys[k], text: raw(k) ? `${name} “${raw(k)}” is not readable (${hint})` : `${name} is missing` });
+  };
+  need('rwy', wc.hdg !== null, 'e.g. 33');
+  need('wind', wc.w !== null, 'e.g. 310/12, VRB03 or CALM');
+  need('oat', q.oat !== null, 'e.g. 12');
+  need('weight', q.weight !== null, 'in lbs');
+
+  const complete = !!sel.table && sel.row !== null && sel.col !== null;
+  let values = null;
+  if (complete) {
+    const t = sel.table;
+    const v = t.rows[sel.row].v;
+    const s = (x, unit = '') => (x === null || x === undefined ? '' : `${x}${unit}`);
+    values = landing
+      ? { vref: s(t.vref), vapp: s(t.vapp), ldr: s(v[sel.col], ' ft') }
+      : { v1: s(v[sel.col * 2]), vr: s(v[10]), v2: s(v[11]), venr: s(t.venr), tofl: s(v[sel.col * 2 + 1], ' ft') };
+  }
+  return { section, list, wc, q, sel, problems, complete, values, sig: [section, q.weight, q.oat, q.wind].join('|') };
+}
+
+/** "9700 lbs · 15 °C · Head 10" */
+export const cellName = (sel) => `${sel.table.weight} lbs · ${sel.table.rows[sel.row].t} °C · ${WINDS[sel.col].label}`;
+
+export function windText({ comp }) {
+  if (!comp) return '';
+  const main = comp.vrb ? `variable, counted as tailwind ${-comp.head} kt`
+    : comp.head > 0 ? `headwind ${comp.head} kt` : comp.head < 0 ? `tailwind ${-comp.head} kt` : 'no head- or tailwind';
+  return `${main}${comp.cross ? `, crosswind ${comp.cross} kt from the ${comp.side}` : ''}`;
 }
 
 function Toggle({ value, options, onChange, label }) {
@@ -135,93 +203,86 @@ function LandingTable({ t, sel }) {
     </table>`;
 }
 
-function Result({ mode, t, sel }) {
-  if (!t || sel.row === null || sel.col === null) return null;
-  const r = t.rows[sel.row];
-  const wind = WINDS[sel.col].label.toLowerCase();
-  if (mode === 'landing') {
-    const d = r.v[sel.col];
-    return html`<p class="pt-result">${t.weight} lbs · ${r.t} °C · ${wind}: <b>landing distance ${d ?? '— (not legible in the QRH scan)'} ft</b> · VREF ${t.vref} · VAPP ${t.vapp}</p>`;
-  }
-  const v1 = r.v[sel.col * 2], d = r.v[sel.col * 2 + 1];
-  if (v1 === null || d === null) {
-    return html`<p class="msg msg-warn small" role="status">${t.weight} lbs · ${r.t} °C · ${wind}: this cell is not legible in the QRH scan. Read it from the QRH itself.</p>`;
-  }
-  return html`<p class="pt-result">${t.weight} lbs · ${r.t} °C · ${wind}: <b>V1 ${v1} · distance ${d} ft · VR ${r.v[10] ?? '—'} · V2 ${r.v[11] ?? '—'}</b> · VENR ${t.venr}</p>`;
+function Result({ ev, landing }) {
+  const v = ev.values;
+  const x = (val) => val || '— (not legible in the QRH scan)';
+  return html`<p class="pt-result">${cellName(ev.sel)}: <b>${landing
+    ? `VREF ${x(v.vref)} · VAPP ${x(v.vapp)} · distance ${x(v.ldr)}`
+    : `V1 ${x(v.v1)} · VR ${x(v.vr)} · V2 ${x(v.v2)} · VENR ${x(v.venr)} · distance ${x(v.tofl)}`}</b></p>`;
 }
 
-const COL_NAME = ['Tailwind 10', 'Zero wind', 'Head 10', 'Head 20', 'Head 30'];
-
-function Why({ mode, q, wc, sel, list, sheetKeys }) {
-  const items = [];
-  const missing = [];
-  if (q.weight === null) missing.push(sheetKeys.weight);
-  else if (sel.table) items.push([`Weight ${q.weight} lbs`, sel.table.weight === q.weight ? `table ${sel.table.weight} lbs` : `table ${sel.table.weight} lbs (next higher)`]);
-  if (q.oat === null) missing.push(sheetKeys.oat);
-  else if (sel.table && sel.row !== null) {
-    const t = sel.table.rows[sel.row].t;
-    items.push([`OAT ${q.oat} °C`, t === q.oat ? `row ${t} °C` : `row ${t} °C (next higher)`]);
-  }
-  if (!wc.w || wc.hdg === null) {
-    if (!wc.w) missing.push(sheetKeys.wind);
-    if (wc.hdg === null) missing.push(sheetKeys.rwy);
-  } else if (wc.comp) {
-    const c = wc.comp;
-    const comp = c.vrb ? `variable ${wc.w.spd} kt → counted as tailwind ${wc.w.spd} kt`
-      : c.head > 0 ? `headwind ${c.head} kt` : c.head < 0 ? `tailwind ${-c.head} kt` : 'no head- or tailwind';
-    const cross = c.cross ? ` · crosswind ${c.cross} kt from the ${c.side}` : '';
-    items.push([`Wind ${wc.w.calm ? 'calm' : `${wc.w.vrb ? 'VRB' : String(wc.w.dir).padStart(3, '0')}/${wc.w.spd}`} on RWY ${String(wc.hdg / 10).padStart(2, '0')}`,
-      `${comp}${cross}${sel.col !== null ? ` → column ${COL_NAME[sel.col]}${c.head > 0 && c.head % 10 ? ' (next lower)' : ''}` : ''}`]);
-    if (wc.w.gust) items.push(['Gusts', `G${wc.w.gust} not used for the column (steady wind only)`]);
-  }
-  return html`
-    <div class="pt-why">
-      ${items.length > 0 && html`<ol class="pt-steps">${items.map(([a, b]) => html`<li><span class="muted">${a}</span> <span class="pt-arrow">→</span> ${b}</li>`)}</ol>`}
-      ${missing.length > 0 && html`<p class="muted small">Fill in on the data sheet above: ${missing.join(', ')}.</p>`}
-    </div>`;
+// How the cell was found, step by step.
+function Why({ ev }) {
+  const { q, wc, sel } = ev;
+  const next = (same, dir) => (same ? '' : ` (next ${dir})`);
+  const row = sel.table.rows[sel.row].t;
+  const items = [
+    [`Weight ${q.weight} lbs`, `table ${sel.table.weight} lbs${next(sel.table.weight === q.weight, 'higher')}`],
+    [`OAT ${q.oat} °C`, `row ${row} °C${next(row === q.oat, 'higher')}`],
+    [`Wind ${wc.w.calm ? 'calm' : `${wc.w.vrb ? 'VRB' : String(wc.w.dir).padStart(3, '0')}/${wc.w.spd}`} on RWY ${String(wc.hdg / 10).padStart(2, '0')}`,
+      `${windText(wc)} → column ${WINDS[sel.col].label}${next(!(wc.comp.head > 0 && wc.comp.head !== WINDS[sel.col].kts), 'lower')}`],
+  ];
+  if (wc.w.gust) items.push(['Gusts', `G${wc.w.gust} not used for the column (steady wind only)`]);
+  return html`<ol class="pt-steps">${items.map(([a, b]) => html`<li><span class="muted">${a}</span> <span class="pt-arrow">→</span> ${b}</li>`)}</ol>`;
 }
 
-export function PerfTables({ mode, tables, sheet, set }) {
+const SECTIONS = [['to-off', 'Take-off · A/I off'], ['to-on', 'Take-off · A/I on'], ['landing', 'Landing']];
+
+/**
+ * All QRH tables in a dialog. Opens at the table for the values on the sheet
+ * and marks the cell once everything is filled in; every other table can be
+ * looked up freely. Nothing here changes the sheet.
+ */
+export function TablesDialog({ ev, tables, onClose }) {
   const { profile } = app.get();
+  const ref = useRef(null);
+  const [section, setSection] = useState(ev.section);
   const [pick, setPick] = useState(null);
-  const data = sheet || {};
-  const ai = data.ai_on ? 'on' : 'off';
-  useEffect(() => setPick(null), [mode, ai]);
 
-  const landing = mode === 'landing';
-  const section = landing ? 'landing' : ai === 'on' ? 'to-on' : 'to-off';
-  const list = tables.filter((t) => t.section === section).sort((a, b) => a.weight - b.weight);
-  const wc = windComponent(landing ? data.ldg_wind : data.wind, landing ? data.ldg_rwy : data.rwy);
-  const q = { weight: weightNum(landing ? data.ldg_weight : data.tow), oat: num(landing ? data.ldg_oat : data.oat), wind: wc.comp ? wc.comp.head : null };
-  const sel = lookup(list, q);
-  const shown = (pick && list.find((t) => t.slug === pick)) || sel.table || list[0];
-  const isAuto = shown && sel.table && shown.slug === sel.table.slug;
-  const hl = isAuto ? sel : { row: null, col: sel.col };
-  const sheetKeys = landing ? { weight: 'Landing weight', oat: 'OAT', wind: 'Wind', rwy: 'RWY' } : { weight: 'TOW', oat: 'OAT', wind: 'Wind', rwy: 'RWY' };
+  useEffect(() => { ref.current.showModal(); }, []);
 
-  if (!tables.length) return html`<section class="panel pt-panel"><p class="muted pad">No performance tables loaded yet.</p></section>`;
+  const landing = section === 'landing';
+  const own = section === ev.section;
+  const list = own ? ev.list : tables.filter((t) => t.section === section).sort((a, b) => a.weight - b.weight);
+  const auto = own ? ev.sel.table : null;
+  const shown = (pick && list.find((t) => t.slug === pick)) || auto
+    // Other anti-ice group: start at the table for the same weight.
+    || (!landing && ev.section !== 'landing' && ev.q.weight !== null && list.find((t) => t.weight >= ev.q.weight)) || list[0];
+  const isAuto = !!auto && shown?.slug === auto.slug;
+  const marked = isAuto && ev.complete;
+  const hl = marked ? ev.sel : { row: null, col: null };
+  const back = () => { setSection(ev.section); setPick(null); };
+
+  useEffect(() => { if (marked) ref.current.querySelector('.pt-hit')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, [marked]);
 
   return html`
-    <section class="panel pt-panel">
-      <div class="pt-head">
-        <h2 class="h2">QRH ${landing ? 'landing' : 'take-off'} performance</h2>
-        ${!landing && html`<${Toggle} label="Anti-ice" value=${ai} onChange=${(v) => set('ai_on', v === 'on')} options=${[['off', 'Anti-ice off'], ['on', 'Anti-ice on']]} />`}
-      </div>
-      <p class="fine pt-from">Uses the values from your data sheet${landing ? '' : ' (A/I ON switches the tables)'}.</p>
-      <${Why} mode=${mode} q=${q} wc=${wc} sel=${sel} list=${list} sheetKeys=${sheetKeys} />
-      ${sel.messages.map((m) => html`<p class="msg msg-warn small" role="status">${m}</p>`)}
-      ${isAuto && html`<${Result} mode=${mode} t=${shown} sel=${sel} />`}
-      <div class="pt-weights" role="tablist" aria-label="Table weight">
-        ${list.map((t) => html`<button type="button" role="tab" aria-selected=${shown?.slug === t.slug}
-          class=${cls('chip', shown?.slug === t.slug && 'on', sel.table?.slug === t.slug && 'auto')} onClick=${() => setPick(t.slug === sel.table?.slug ? null : t.slug)}>${t.weight}</button>`)}
-      </div>
-      ${shown && html`
-        <div class="pt-title">
-          <span><b>${shown.weight} lbs</b> · ${landing ? `VREF ${shown.vref} · VAPP ${shown.vapp} KIAS` : `VENR ${shown.venr} KIAS`}${!isAuto && sel.table ? html` · <button type="button" class="link-btn" onClick=${() => setPick(null)}>back to ${sel.table.weight} lbs</button>` : ''}</span>
-          ${canEdit(profile) && html`<a class="link-small" href=${`#/edit/performance/${shown.slug}`}>Edit table</a>`}
+    <dialog ref=${ref} class="pt-dialog" aria-label="QRH performance tables" onCancel=${(e) => { e.preventDefault(); onClose(); }}
+      onClick=${(e) => { if (e.target === ref.current) onClose(); }}>
+      <div class="pt-dlg">
+        <div class="pt-dlg-head">
+          <${Toggle} label="Table group" value=${section} onChange=${(v) => { setSection(v); setPick(null); }} options=${SECTIONS} />
+          <button type="button" class="icon-btn" onClick=${onClose} aria-label="Close tables">${IconClose()}</button>
         </div>
-        <div class="pt-scroll">${landing ? html`<${LandingTable} t=${shown} sel=${hl} />` : html`<${TakeoffTable} t=${shown} sel=${hl} />`}</div>
-        ${shown.note && html`<p class="fine">${shown.note}</p>`}`}
-      <p class="fine">Conservative reading, no interpolation: next higher weight and temperature, next lower headwind; any tailwind uses the 10 kts tailwind column. The wind component uses the runway number as heading (no magnetic variation). ${list[0]?.source || ''}. Always check against the QRH.</p>
-    </section>`;
+        <div class="pt-dlg-body">
+          <div class="pt-weights" role="group" aria-label="Table weight in lbs">
+            ${list.map((t) => html`<button type="button" aria-pressed=${shown?.slug === t.slug}
+              class=${cls('chip', shown?.slug === t.slug && 'on', auto?.slug === t.slug && 'auto')} onClick=${() => setPick(t.slug)}>${t.weight}</button>`)}
+          </div>
+          ${!shown && html`<p class="muted">No tables in this group.</p>`}
+          ${shown && html`
+            <div class="pt-title">
+              <span><b>${shown.weight} lbs</b> · ${shown.section === 'landing' ? `VREF ${shown.vref} · VAPP ${shown.vapp} KIAS` : `VENR ${shown.venr} KIAS`}
+                ${ev.complete && !marked ? html` · <button type="button" class="link-btn" onClick=${back}>Back to my values</button>` : ''}</span>
+              ${canEdit(profile) && html`<a class="link-small" href=${`#/edit/performance/${shown.slug}`}>Edit table</a>`}
+            </div>
+            <div class="pt-scroll">${landing ? html`<${LandingTable} t=${shown} sel=${hl} />` : html`<${TakeoffTable} t=${shown} sel=${hl} />`}</div>
+            ${shown.note && html`<p class="fine">${shown.note}</p>`}`}
+          ${marked && html`<${Result} ev=${ev} landing=${landing} /><${Why} ev=${ev} />`}
+          ${!ev.complete && html`<p class="muted small">${ev.sel.messages.length
+            ? `No cell marked for your values: ${ev.sel.messages.join(' ')}`
+            : 'The cell for your values is marked here once RWY, wind, OAT and weight are filled in.'}</p>`}
+          <p class="fine">Conservative reading, no interpolation: next higher weight and temperature, next lower headwind; any tailwind uses the 10 kts tailwind column. The wind component uses the runway number as heading (no magnetic variation). ${list[0]?.source || ''}. Always check against the QRH.</p>
+        </div>
+      </div>
+    </dialog>`;
 }
